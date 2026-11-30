@@ -10,6 +10,7 @@ import { createDatabase, type AppDatabase } from "./db.js";
 import { importLetterboxd } from "./services/letterboxd-import.js";
 import { syncLetterboxd } from "./services/letterboxd-sync.js";
 import { applyStoredRatingDateOverrides } from "./services/rating-date-overrides.js";
+import { getTmdbMappingOverride } from "./services/tmdb-overrides.js";
 
 let db: AppDatabase | undefined;
 const temporaryDirectories: string[] = [];
@@ -21,6 +22,13 @@ afterEach(() => {
 });
 
 describe("Letterboxd-compatible API", () => {
+  it("overrides Left Behind (2015) to the Russian film with Dmitriy Nagiev", () => {
+    assert.deepEqual(getTmdbMappingOverride("https://boxd.it/bg7o"), {
+      tmdbId: 338944,
+      mediaType: "movie",
+    });
+  });
+
   it("imports Letterboxd ratings and preserves the legacy votes contract", async () => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), "kinostat-test-"));
     temporaryDirectories.push(directory);
@@ -168,6 +176,24 @@ describe("Letterboxd-compatible API", () => {
 
     const details = (await request(app).get(`/api/object?type=film&id=${ensemble.lastInsertRowid}`).expect(200)).body.film;
     assert.equal(details.actors.length, 5);
+  });
+
+  it("counts an actor only once when TMDB lists multiple roles in one film", async () => {
+    db = createDatabase(":memory:");
+    db.prepare("INSERT INTO users (id, username) VALUES (?, ?)").run("1", "tester");
+    const actors = [
+      { id: 10, name: "Olivia Colman", profilePath: "https://example.com/olivia.jpg", roleDetails: "Role one" },
+      { id: 10, name: "Olivia Colman", profilePath: "https://example.com/olivia.jpg", roleDetails: "Role two" },
+    ];
+    const film = db.prepare(`INSERT INTO films (title, year, letterboxd_uri, actors_json)
+      VALUES (?, ?, ?, ?)`)
+      .run("Wicker", 2026, "https://letterboxd.com/film/wicker/", JSON.stringify(actors));
+    db.prepare("INSERT INTO ratings (user_id, film_id, value) VALUES (?, ?, ?)")
+      .run("1", film.lastInsertRowid, 4);
+
+    const person = (await request(createApp(db)).get("/api/actors?user_id=1").expect(200)).body[0];
+    assert.deepEqual(person.films, [Number(film.lastInsertRowid)]);
+    assert.equal(person.averageVote, 4);
   });
 
   it("syncs rated films from a public Letterboxd RSS feed", async () => {

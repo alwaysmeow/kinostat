@@ -14,6 +14,7 @@ export const tmdbMappingOverrides = new Map<string, TmdbMappingOverride>([
   ["https://letterboxd.com/film/adolescence-2025/", { tmdbId: 249042, mediaType: "tv" }], // Adolescence (2025)
   ["https://boxd.it/PNqo", { tmdbId: 1339713, mediaType: "movie" }], // Obsession (2025)
   ["https://boxd.it/4C5U", { tmdbId: 144804, mediaType: "movie" }], // Living (2012), Russia
+  ["https://boxd.it/bg7o", { tmdbId: 338944, mediaType: "movie" }], // Left Behind / Odnoy levoy (2015), with Dmitriy Nagiev
 ]);
 
 export function getTmdbMappingOverride(letterboxdUri: string) {

@@ -91,7 +91,13 @@ export class LibraryService {
       const list = role === "actor"
         ? actorsWithPhotos(stored).filter((actor) => eligibleActorIds!.has(actor.id))
         : stored;
+      // TMDB may list the same actor more than once when they play multiple
+      // characters. A rated film should contribute only once to a person's
+      // filmography and average rating.
+      const seenPeople = new Set<number>();
       for (const person of list) {
+        if (seenPeople.has(person.id)) continue;
+        seenPeople.add(person.id);
         const current = people.get(person.id) ?? { ...person, films: [], values: [] };
         current.films.push(film.id);
         current.values.push(film.value);
