@@ -17,10 +17,10 @@ import { Options, mixins } from "vue-class-component";
 import StoreMixin from "../mixins/store.mixin";
 
 import { SortOrder } from "../common/types";
-import type { Person, SortType, iToolbar } from "../common/types";
+import type { Person, PersonRole, SortType, iToolbar } from "../common/types";
 
 type PropsType = {
-    list: "directors" | "actors";
+    list: PersonRole;
 };
 
 @Options({
@@ -63,13 +63,13 @@ export default class DirectorsListComponent extends mixins(StoreMixin) {
     ];
 
     get persons(): Person[] {
-        return this[this.$props.list];
+        return this.getPeopleByRole(this.$props.list);
     }
 
     get filteredPersons(): Person[] {
         let filterFunction: (person: Person) => boolean;
 
-        if (this.$props.list === "directors") {
+        if (this.$props.list === "director") {
             filterFunction = (person: Person): boolean => {
                 return (
                     person.films.length >= this.filters.directorFilmCountRange[0] &&
@@ -79,7 +79,7 @@ export default class DirectorsListComponent extends mixins(StoreMixin) {
                     // and birth year
                 );
             };
-        } else {
+        } else if (this.$props.list === "actor") {
             filterFunction = (person: Person): boolean => {
                 return (
                     person.films.length >= this.filters.actorFilmCountRange[0] &&
@@ -89,7 +89,7 @@ export default class DirectorsListComponent extends mixins(StoreMixin) {
                     // and birth year
                 );
             };
-        }
+        } else return [...this.persons];
 
         return [...this.persons].filter(filterFunction);
     }

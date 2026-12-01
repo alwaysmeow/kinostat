@@ -39,7 +39,7 @@
             ></filter-year-slider>
         </div>
 
-        <div v-if="isTab(TabIndex.Directors)" class="filter-tab-content">
+        <div v-if="isTab(TabIndex.People) && $props.peopleRole === 'director'" class="filter-tab-content">
             <filter-slider
                 v-model="filterParams.directorVoteRange"
                 label="Average rating"
@@ -61,7 +61,7 @@
             ></filter-slider> -->
         </div>
 
-        <div v-if="isTab(TabIndex.Actors)" class="filter-tab-content">
+        <div v-if="isTab(TabIndex.People) && $props.peopleRole === 'actor'" class="filter-tab-content">
             <filter-slider
                 v-model="filterParams.actorVoteRange"
                 label="Average rating"
@@ -109,7 +109,7 @@
 <script lang="ts">
 import { mixins, Options } from "vue-class-component";
 import StoreMixin from "../mixins/store.mixin";
-import { TabIndex, type iFilters } from "../common/types";
+import { TabIndex, type PersonRole, type iFilters } from "../common/types";
 import {
     startupFilters,
     AUGUSTE_LUMIERE_BIRTH_YEAR,
@@ -121,11 +121,13 @@ import {
 
 type PropsType = {
     tabIndex: TabIndex;
+    peopleRole: PersonRole;
 };
 
 @Options({
     props: {
         tabIndex: { type: Number, required: true },
+        peopleRole: { type: String, required: true },
     },
 })
 export default class FilterTabComponent extends mixins(StoreMixin) {

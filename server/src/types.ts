@@ -6,6 +6,13 @@ export interface PersonSummary {
   profilePath?: string | null;
 }
 
+export const PERSON_ROLES = ["actor", "director", "writer", "cinematographer", "composer"] as const;
+export type PersonRole = typeof PERSON_ROLES[number];
+
+export interface FilmPerson extends PersonSummary {
+  role: PersonRole;
+}
+
 export interface FilmRow {
   id: number;
   tmdb_id: number | null;

@@ -8,6 +8,7 @@ import { config } from "./config.js";
 import { syncLetterboxd } from "./services/letterboxd-sync.js";
 import { importLetterboxd } from "./services/letterboxd-import.js";
 import { LibraryService } from "./services/library.js";
+import { PERSON_ROLES } from "./types.js";
 
 const userQuery = z.object({ user_id: z.string().min(1) });
 const objectQuery = z.object({ type: z.enum(["film", "series", "person"]), id: z.coerce.number().int().positive() });
@@ -15,8 +16,9 @@ const personObjectQuery = z.object({
   type: z.literal("person"),
   id: z.coerce.number().int().positive(),
   user_id: z.string().min(1),
-  role: z.enum(["actor", "director"]),
+  role: z.enum(PERSON_ROLES),
 });
+const peopleQuery = userQuery.extend({ role: z.enum(PERSON_ROLES) });
 
 export function createApp(db: AppDatabase) {
   const app = express();
@@ -80,7 +82,7 @@ export function createApp(db: AppDatabase) {
   app.get("/api/object", (request, response) => {
     if (request.query.type === "person") {
       const personQuery = personObjectQuery.safeParse(request.query);
-      if (!personQuery.success) return response.status(400).json({ error: "person lookup requires user_id and role" });
+      if (!personQuery.success) return response.status(400).json({ error: "person lookup requires user_id and a supported role" });
       const person = library.getPerson(personQuery.data.user_id, personQuery.data.id, personQuery.data.role);
       return person ? response.json({ person }) : response.status(404).json({ error: "person not found" });
     }
@@ -90,6 +92,11 @@ export function createApp(db: AppDatabase) {
     return film ? response.json({ film }) : response.status(404).json({ error: "film not found" });
   });
 
+  app.get("/api/people", (request, response) => {
+    const query = peopleQuery.safeParse(request.query);
+    if (!query.success) return response.status(400).json({ error: "user_id and a supported role are necessary" });
+    return response.json(library.getPeople(query.data.user_id, query.data.role));
+  });
   app.get("/api/actors", userHandler((service, id) => service.getPeople(id, "actor"), library));
   app.get("/api/directors", userHandler((service, id) => service.getPeople(id, "director"), library));
   app.get("/api/countries", userHandler((service, id) => service.getAttributes(id, "countries_json"), library));

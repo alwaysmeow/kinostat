@@ -1,5 +1,5 @@
 import type { AppDatabase } from "../db.js";
-import type { FilmRow, PersonSummary, VoteRow } from "../types.js";
+import type { FilmRow, PersonRole, PersonSummary, VoteRow } from "../types.js";
 import { parseJson } from "../types.js";
 import { normalizeGenres } from "./genres.js";
 
@@ -77,19 +77,41 @@ export class LibraryService {
     };
   }
 
-  getPeople(userId: string, role: "actor" | "director") {
+  getPeople(userId: string, role: PersonRole) {
     const films = this.votes(userId);
     const people = new Map<number, PersonSummary & { films: number[]; values: number[] }>();
-
+    const filmPeopleRows = this.db.prepare(`SELECT fp.film_id AS filmId,
+        p.id, p.name, p.original_name AS originalName,
+        p.profile_path AS profilePath, fp.role_details AS roleDetails
+      FROM film_people fp JOIN people p ON p.id = fp.person_id
+      WHERE fp.role = ? AND fp.film_id IN (SELECT film_id FROM ratings WHERE user_id = ?)
+      ORDER BY fp.film_id, fp.position, p.id`).all(role, userId) as Array<
+        PersonSummary & { filmId: number }
+      >;
+    const peopleByFilm = new Map<number, PersonSummary[]>();
+    for (const person of filmPeopleRows) {
+      const { filmId, ...summary } = person;
+      const list = peopleByFilm.get(filmId) ?? [];
+      list.push(summary);
+      peopleByFilm.set(filmId, list);
+    }
     const eligibleActorIds = role === "actor"
-      ? new Set(films.flatMap((film) =>
-          displayActors(parseJson<PersonSummary[]>(film.actors_json)).map((actor) => actor.id)))
+      ? new Set(films.flatMap((film) => {
+          const cast = peopleByFilm.get(film.id)
+            ?? parseJson<PersonSummary[]>(film.actors_json);
+          return cast.slice(0, 5)
+            .filter((person) => Boolean(person.profilePath))
+            .map((person) => person.id);
+        }))
       : null;
-
     for (const film of films) {
-      const stored = parseJson<PersonSummary[]>(role === "actor" ? film.actors_json : film.directors_json);
+      let stored = peopleByFilm.get(film.id) ?? [];
+      // Keep reading legacy JSON written by older import tools and API clients.
+      if (!stored.length && (role === "actor" || role === "director")) {
+        stored = parseJson<PersonSummary[]>(role === "actor" ? film.actors_json : film.directors_json);
+      }
       const list = role === "actor"
-        ? actorsWithPhotos(stored).filter((actor) => eligibleActorIds!.has(actor.id))
+        ? stored.filter((person) => Boolean(person.profilePath) && eligibleActorIds!.has(person.id))
         : stored;
       // TMDB may list the same actor more than once when they play multiple
       // characters. A rated film should contribute only once to a person's
@@ -112,7 +134,7 @@ export class LibraryService {
     }));
   }
 
-  getPerson(userId: string, id: number, role: "actor" | "director") {
+  getPerson(userId: string, id: number, role: PersonRole) {
     return this.getPeople(userId, role).find((person) => person.id === id) ?? null;
   }
 
@@ -152,10 +174,6 @@ function normalizeCountries(countries: string[]) {
   return countries.map((country) =>
     country.trim().toLocaleLowerCase() === "hong kong sar china" ? "Hong Kong" : country
   );
-}
-
-function actorsWithPhotos(actors: PersonSummary[]) {
-  return actors.filter((actor) => Boolean(actor.profilePath));
 }
 
 function displayActors(actors: PersonSummary[]) {

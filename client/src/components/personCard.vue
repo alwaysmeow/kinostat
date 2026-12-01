@@ -34,7 +34,7 @@
 import { mixins, Options } from "vue-class-component";
 import StoreMixin from "../mixins/store.mixin";
 import QueryMixin from "../mixins/query.mixin";
-import { InfoTabStatus } from "../common/types";
+import type { PersonRole } from "../common/types";
 
 @Options({
     watch: {
@@ -48,28 +48,20 @@ export default class PersonCardComponent extends mixins(StoreMixin, QueryMixin) 
 
     async loadPerson(id: number | null) {
         if (!id || !this.userId) return;
-        const role = this.infoTabStatus === InfoTabStatus.Director ? "director" : "actor";
-        const cached = role === "director" ? this.getDirector(id) : this.getActor(id);
+        const role = this.infoTabStatus as PersonRole;
+        const cached = this.getPersonByRole(role, id);
         if (cached?.films?.length) return;
         const person = await this.getPersonQuery(id, this.userId, role);
         if (!person) return;
         const { filmography, img, ...rest } = person;
         const normalized = { ...rest, photo: img?.photo?.x2 || img?.photo?.x1 };
-        if (role === "director") this.addDirector(normalized);
-        else this.addActor(normalized);
+        this.addPerson(role, normalized);
     }
 
     get person() {
         const personId = this.selectedObjectId;
-        switch (this.infoTabStatus) {
-            case InfoTabStatus.Actor:
-                return this.actors.find((actor) => actor.id === personId);
-            case InfoTabStatus.Director:
-                return this.directors.find(
-                    (director) => director.id === personId
-                );
-        }
-        return null;
+        if (!personId) return null;
+        return this.getPersonByRole(this.infoTabStatus as PersonRole, personId) ?? null;
     }
 
     get averageVote(): string {

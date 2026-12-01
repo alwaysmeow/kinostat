@@ -1,12 +1,11 @@
 import { defineStore } from 'pinia';
-import type { Vote, Film, Person, FilmAttribute } from '../common/types';
+import { type PersonRole, type Vote, type Film, type Person, type FilmAttribute } from '../common/types';
 
 interface StatisticStore {
     userId: string,
     votes: Vote[],
     films: Film[],
-    actors: Person[],
-    directors: Person[],
+    people: Record<PersonRole, Person[]>,
     countries: FilmAttribute[],
     genres: FilmAttribute[],
 }
@@ -16,8 +15,7 @@ const useStatistic = defineStore('statistic', {
         userId: "",
         votes: [],
         films: [],
-        actors: [],
-        directors: [],
+        people: { actor: [], director: [], writer: [], cinematographer: [], composer: [] },
         countries: [],
         genres: [],
     }),
@@ -36,21 +34,13 @@ const useStatistic = defineStore('statistic', {
             if (index === -1) this.films.push(film);
             else this.films[index] = film;
         },
-        setActors(actors: Person[]) {
-            this.actors = actors;
+        setPeople(role: PersonRole, people: Person[]) {
+            this.people[role] = people;
         },
-        setDirectors(directors: Person[]) {
-            this.directors = directors;
-        },
-        addActor(actor: Person) {
-            const index = this.actors.findIndex((item) => item.id === actor.id);
-            if (index === -1) this.actors.push(actor);
-            else this.actors[index] = actor;
-        },
-        addDirector(director: Person) {
-            const index = this.directors.findIndex((item) => item.id === director.id);
-            if (index === -1) this.directors.push(director);
-            else this.directors[index] = director;
+        addPerson(role: PersonRole, person: Person) {
+            const index = this.people[role].findIndex((item) => item.id === person.id);
+            if (index === -1) this.people[role].push(person);
+            else this.people[role][index] = person;
         },
     }
 })

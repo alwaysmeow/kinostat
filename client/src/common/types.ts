@@ -55,7 +55,10 @@ export enum InfoTabStatus {
     Film = "film",
     FilmList = "film-list",
     Director = "director",
-    Actor = "actor"
+    Actor = "actor",
+    Writer = "writer",
+    Cinematographer = "cinematographer",
+    Composer = "composer",
 }
 
 export interface FilmListSelection {
@@ -63,13 +66,15 @@ export interface FilmListSelection {
     filmIds: number[];
 }
 
+export const PERSON_ROLES = ["actor", "director", "writer", "cinematographer", "composer"] as const;
+export type PersonRole = typeof PERSON_ROLES[number];
+
 export enum TabIndex {
     Votes = 0,
-    Directors = 1,
-    Actors = 2,
-    Countries = 3,
-    Genres = 4,
-    Years = 5,
+    People = 1,
+    Countries = 2,
+    Genres = 3,
+    Years = 4,
 };
 
 export interface iFilters {

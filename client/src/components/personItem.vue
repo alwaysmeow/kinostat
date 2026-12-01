@@ -20,12 +20,12 @@
 <script lang="ts">
 import { Options, mixins } from "vue-class-component";
 import StoreMixin from "../mixins/store.mixin";
-import { InfoTabStatus, type Person } from "../common/types";
+import { InfoTabStatus, type Person, type PersonRole } from "../common/types";
 import QueryMixin from "../mixins/query.mixin";
 
 type PropsType = {
     id: number;
-    list: "directors" | "actors";
+    list: PersonRole;
 };
 
 @Options({
@@ -41,12 +41,7 @@ export default class DirectorItemComponent extends mixins(
     declare $props: PropsType;
 
     get person(): Person | undefined {
-        switch (this.$props.list) {
-            case "directors":
-                return this.getDirector(this.$props.id);
-            case "actors":
-                return this.getActor(this.$props.id);
-        }
+        return this.getPersonByRole(this.$props.list, this.$props.id);
     }
 
     get averageVote(): string {
@@ -70,17 +65,13 @@ export default class DirectorItemComponent extends mixins(
     }
 
     onClick() {
-        if (this.selectedObjectId === this.$props.id) {
+        if (
+            this.selectedObjectId === this.$props.id &&
+            this.infoTabStatus === (this.$props.list as unknown as InfoTabStatus)
+        ) {
             this.setNoneInfoTab();
         } else {
-            switch (this.$props.list) {
-                case "directors":
-                    this.setInfoTab(InfoTabStatus.Director, this.$props.id);
-                    break;
-                case "actors":
-                this.setInfoTab(InfoTabStatus.Actor, this.$props.id);
-                    break;
-            }
+            this.setInfoTab(this.$props.list as unknown as InfoTabStatus, this.$props.id);
         }
     }
 }

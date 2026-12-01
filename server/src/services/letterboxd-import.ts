@@ -7,6 +7,7 @@ import { TmdbClient } from "./tmdb.js";
 import { getLetterboxdPoster } from "./letterboxd-poster.js";
 import { getTmdbMappingOverride } from "./tmdb-overrides.js";
 import { applyStoredRatingDateOverrides } from "./rating-date-overrides.js";
+import { replaceFilmPeople } from "./film-people.js";
 
 interface CsvRow {
   Date?: string;
@@ -109,6 +110,7 @@ export async function importLetterboxd(db: AppDatabase, options: ImportOptions) 
           update.run(metadata.tmdbId, metadata.mediaType, poster,
             JSON.stringify(metadata.countries), JSON.stringify(metadata.genres),
             JSON.stringify(metadata.actors), JSON.stringify(metadata.directors), film.id);
+          replaceFilmPeople(db, film.id, metadata.people);
           if (film.poster_base_url?.includes("image.tmdb.org") && poster) {
             updateTmdbPoster.run(poster, film.id);
           }
@@ -124,6 +126,7 @@ export async function importLetterboxd(db: AppDatabase, options: ImportOptions) 
       update.run(metadata.tmdbId, metadata.mediaType, poster,
         JSON.stringify(metadata.countries), JSON.stringify(metadata.genres),
         JSON.stringify(metadata.actors), JSON.stringify(metadata.directors), film.id);
+      replaceFilmPeople(db, film.id, metadata.people);
       enriched++;
     });
   }

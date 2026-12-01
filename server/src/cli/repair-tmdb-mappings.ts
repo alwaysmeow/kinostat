@@ -1,6 +1,7 @@
 import { createDatabase } from "../db.js";
 import { TmdbClient } from "../services/tmdb.js";
 import { tmdbMappingOverrides } from "../services/tmdb-overrides.js";
+import { replaceFilmPeople } from "../services/film-people.js";
 
 const db = createDatabase();
 const tmdb = new TmdbClient();
@@ -41,6 +42,7 @@ try {
       JSON.stringify(metadata.directors),
       film.id,
     );
+    replaceFilmPeople(db, film.id, metadata.people);
     console.log(`${film.title} (${film.year}) -> ${mapping.mediaType}/${mapping.tmdbId}`);
   }
 } finally {

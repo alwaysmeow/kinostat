@@ -1,5 +1,5 @@
 import { Vue } from "vue-class-component";
-import type { Vote, Film, Person, FilmAttribute } from "../common/types";
+import type { Vote, Film, Person, PersonRole, FilmAttribute } from "../common/types";
 
 export enum QueryObjectType {
     Film = "film",
@@ -52,7 +52,7 @@ export default class QueryMixin extends Vue {
         return response.json();
     }
 
-    async getPersonQuery(id: number, userId: string, role: "actor" | "director"): Promise<Person | null> {
+    async getPersonQuery(id: number, userId: string, role: PersonRole): Promise<Person | null> {
         const URL = `api/object?type=person&id=${id}&user_id=${encodeURIComponent(userId)}&role=${role}`;
         const response = await fetch(URL);
         if (!response.ok) return null;
@@ -86,6 +86,13 @@ export default class QueryMixin extends Vue {
     async getActorsQuery(userId: string | number): Promise<Person[]> {
         const URL = `api/actors?user_id=${userId}`;
         const response = await fetch(URL);
+        return response.json();
+    }
+
+    async getPeopleQuery(userId: string | number, role: PersonRole): Promise<Person[]> {
+        const URL = `/api/people?user_id=${encodeURIComponent(String(userId))}&role=${role}`;
+        const response = await fetch(URL);
+        if (!response.ok) throw new Error(`Request ${URL} execution failed: ${response.status}`);
         return response.json();
     }
 

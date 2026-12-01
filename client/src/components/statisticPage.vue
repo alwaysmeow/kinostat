@@ -7,11 +7,26 @@
             @update:modelValue="loadTab"
         ></tabs-menu>
     </Teleport>
+    <div v-if="isTab(TabIndex.People)" class="people-subtabs">
+        <div class="people-subtabs-options" role="tablist" aria-label="People category">
+            <button
+                v-for="profession in peopleProfessions"
+                :key="profession.id"
+                type="button"
+                role="tab"
+                :aria-selected="selectedPeopleRole === profession.role"
+                :class="['people-subtab', { active: selectedPeopleRole === profession.role, 'coming-soon': profession.comingSoon }]"
+                :disabled="profession.comingSoon"
+                @click="selectPeopleRole(profession.role)"
+            >
+                {{ profession.title }}
+            </button>
+        </div>
+    </div>
     <div :class="['page-body', { 'with-info-tab': infoTabStatus !== InfoTabStatus.None }]">
         <div class="tab-content">
             <votes-list v-if="isTab(TabIndex.Votes)" />
-            <person-list list="directors" v-if="isTab(TabIndex.Directors)" />
-            <person-list list="actors" v-if="isTab(TabIndex.Actors)" />
+            <person-list :list="selectedPeopleRole" v-if="isTab(TabIndex.People)" />
             <countries-tab v-if="isTab(TabIndex.Countries)"/>
             <genres-tab v-if="isTab(TabIndex.Genres)"/>
             <years-tab v-if="isTab(TabIndex.Years)"/>
@@ -39,13 +54,11 @@
                         >
                             <filter-tab
                                 :tab-index="selectedTabIndex"
+                                :people-role="selectedPeopleRole"
                                 v-if="isInfoTab(InfoTabStatus.Filter)"
                             />
                             <person-card
-                                v-if="
-                                    isInfoTab(InfoTabStatus.Actor) ||
-                                    isInfoTab(InfoTabStatus.Director)
-                                "
+                                v-if="isPersonInfoTab()"
                             />
                             <film-card v-if="isInfoTab(InfoTabStatus.Film)" />
                             <film-list-tab v-if="isInfoTab(InfoTabStatus.FilmList)" />
@@ -66,6 +79,8 @@ import {
     type Person,
     InfoTabStatus,
     TabIndex,
+    type PersonRole,
+    PERSON_ROLES,
 } from "../common/types";
 
 type PropsType = {
@@ -84,18 +99,26 @@ export default class StatisticPageComponent extends mixins(
     declare $props: PropsType;
 
     selectedTabIndex: number = 0;
+    selectedPeopleRole: PersonRole = "director";
     tabsTitles: string[] = [
         "Ratings",
-        "Directors",
-        "Actors",
+        "People",
         "Countries",
         "Genres",
         "Years",
+    ];
+    peopleProfessions = [
+        { id: "directors", title: "Directors", role: "director" as PersonRole, comingSoon: false },
+        { id: "actors", title: "Actors", role: "actor" as PersonRole, comingSoon: false },
+        { id: "writers", title: "Writers", role: "writer" as PersonRole, comingSoon: true },
+        { id: "cinematographers", title: "Cinematographers", role: "cinematographer" as PersonRole, comingSoon: true },
+        { id: "composers", title: "Composers", role: "composer" as PersonRole, comingSoon: true },
     ];
 
     TabIndex = TabIndex;
     InfoTabStatus = InfoTabStatus;
     loadedTabs = new Set<number>([TabIndex.Votes, TabIndex.Years]);
+    loadedPeopleTabs = new Set<PersonRole>();
 
     get cssInfoTabVisibleClass() {
         if (this.infoTabStatus === InfoTabStatus.None) {
@@ -105,9 +128,10 @@ export default class StatisticPageComponent extends mixins(
     }
 
     get infoTabContentKey() {
+        if (this.isPersonInfoTab()) {
+            return `${this.infoTabStatus}:${this.selectedObjectId ?? ""}`;
+        }
         switch (this.infoTabStatus) {
-            case InfoTabStatus.Actor:
-            case InfoTabStatus.Director:
             case InfoTabStatus.Film:
                 return `${this.infoTabStatus}:${this.selectedObjectId ?? ""}`;
             case InfoTabStatus.FilmList:
@@ -128,6 +152,10 @@ export default class StatisticPageComponent extends mixins(
         return this.selectedTabIndex === tab;
     }
 
+    isPersonInfoTab(): boolean {
+        return PERSON_ROLES.includes(this.infoTabStatus as PersonRole);
+    }
+
     isInfoTab(status: InfoTabStatus): boolean {
         return this.infoTabStatus === status;
     }
@@ -140,20 +168,24 @@ export default class StatisticPageComponent extends mixins(
     async loadTab(tab: TabIndex) {
         if (this.loadedTabs.has(tab)) return;
         this.loadedTabs.add(tab);
-        if (tab === TabIndex.Directors) await this.getPersonList("director");
-        if (tab === TabIndex.Actors) await this.getPersonList("actor");
+        if (tab === TabIndex.People) await this.loadPeopleRole(this.selectedPeopleRole);
         if (tab === TabIndex.Countries) await this.getCountries();
         if (tab === TabIndex.Genres) await this.getGenres();
     }
 
-    async getPersonList(list: "director" | "actor") {
-        let persons;
+    async loadPeopleRole(role: PersonRole) {
+        if (this.loadedPeopleTabs.has(role)) return;
+        this.loadedPeopleTabs.add(role);
+        await this.getPersonList(role);
+    }
 
-        if (list === "director") {
-            persons = await this.getDirectorsQuery(this.$props.userId);
-        } else {
-            persons = await this.getActorsQuery(this.$props.userId);
-        }
+    async selectPeopleRole(role: PersonRole) {
+        this.selectedPeopleRole = role;
+        await this.loadPeopleRole(role);
+    }
+
+    async getPersonList(role: PersonRole) {
+        const persons = await this.getPeopleQuery(this.$props.userId, role);
 
         const items = persons.flatMap((person) => {
             if (person.name) {
@@ -166,8 +198,7 @@ export default class StatisticPageComponent extends mixins(
             }
             return [];
         });
-        if (list === "director") this.setDirectors(items);
-        else this.setActors(items);
+        this.setPeople(role, items);
     }
 
     async getCountries() {
@@ -219,6 +250,51 @@ export default class StatisticPageComponent extends mixins(
 .tab-content
     grid-area: content
     min-width: 0
+
+.people-subtabs
+    display: flex
+    justify-content: center
+    padding: 1.15rem 1rem 0.25rem
+
+.people-subtabs-options
+    display: inline-flex
+    align-items: center
+    gap: 0.35rem
+    max-width: 100%
+    overflow-x: auto
+    padding: 0.15rem 0.15rem 0.35rem
+    scrollbar-width: thin
+
+.people-subtab
+    appearance: none
+    flex: 0 0 auto
+    padding: 0.48rem 0.8rem
+    border: 1px solid transparent
+    border-radius: 0.65rem
+    background: transparent
+    color: var(--secondary-text-color)
+    font: inherit
+    font-size: 0.86rem
+    font-weight: 600
+    cursor: pointer
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease
+
+    &:hover:not(.active)
+        color: var(--main-text-color)
+        background: var(--neutral-shade-one)
+
+    &.coming-soon
+        cursor: default
+        opacity: 0.45
+
+    &:focus-visible
+        outline: 2px solid var(--kinopoisk-color)
+        outline-offset: 2px
+
+    &.active
+        color: var(--main-text-color)
+        background: var(--neutral-shade-one)
+        border-color: var(--neutral-shade-two)
 
 .info-tab
     position: sticky

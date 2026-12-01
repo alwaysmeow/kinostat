@@ -1,5 +1,5 @@
 import { config } from "../config.js";
-import type { PersonSummary } from "../types.js";
+import type { FilmPerson, PersonRole, PersonSummary } from "../types.js";
 import { normalizeGenres } from "./genres.js";
 import type { TmdbMediaType } from "./tmdb-overrides.js";
 
@@ -76,6 +76,7 @@ export interface TmdbFilm {
   genres: string[];
   actors: PersonSummary[];
   directors: PersonSummary[];
+  people: FilmPerson[];
 }
 
 export class TmdbClient {
@@ -112,10 +113,40 @@ export class TmdbClient {
     const cast = mediaType === "tv"
       ? movie.aggregate_credits?.cast ?? movie.credits?.cast ?? []
       : movie.credits?.cast ?? [];
-    const directors = mediaType === "tv"
-      ? (movie.aggregate_credits?.crew ?? []).filter((person) =>
-          person.jobs?.some((job) => job.job === "Director"))
-      : (movie.credits?.crew ?? []).filter((person) => person.job === "Director");
+    const castPeople: FilmPerson[] = cast.map((person) => ({
+      id: person.id,
+      name: person.name,
+      originalName: person.original_name,
+      role: "actor",
+      roleDetails: mediaType === "tv"
+        ? person.roles?.map((role) => role.character).filter(Boolean).join(" / ")
+        : person.character,
+      profilePath: person.profile_path ? `${imageBaseUrl}/h632${person.profile_path}` : null,
+    }));
+    const crew = mediaType === "tv"
+      ? (movie.aggregate_credits?.crew ?? []).flatMap((person) =>
+          (person.jobs ?? []).map((job) => ({ person, job: job.job })))
+      : (movie.credits?.crew ?? []).map((person) => ({ person, job: person.job }));
+    const crewPeople: FilmPerson[] = [];
+    for (const { person, job } of crew) {
+      const role = roleForTmdbJob(job);
+      if (!role) continue;
+      const existing = crewPeople.find((item) => item.id === person.id && item.role === role);
+      if (existing) {
+        if (job && !existing.roleDetails?.includes(job)) existing.roleDetails = [existing.roleDetails, job].filter(Boolean).join(" / ");
+        continue;
+      }
+      crewPeople.push({
+        id: person.id,
+        name: person.name,
+        originalName: person.original_name,
+        role,
+        roleDetails: job,
+        profilePath: person.profile_path ? `${imageBaseUrl}/h632${person.profile_path}` : null,
+      });
+    }
+    const people = [...castPeople, ...crewPeople];
+    const directors = people.filter((person) => person.role === "director");
     return {
       tmdbId: movie.id,
       mediaType,
@@ -124,21 +155,9 @@ export class TmdbClient {
       posterBaseUrl: preferredPoster ? `${imageBaseUrl}/original${preferredPoster}` : null,
       countries: movie.production_countries?.map(countryName).filter((name): name is string => Boolean(name)) ?? [],
       genres: normalizeGenres(movie.genres?.map((item) => item.name.toLocaleLowerCase()) ?? []),
-      actors: cast.map((person) => ({
-        id: person.id,
-        name: person.name,
-        originalName: person.original_name,
-        roleDetails: mediaType === "tv"
-          ? person.roles?.map((role) => role.character).filter(Boolean).join(" / ")
-          : person.character,
-        profilePath: person.profile_path ? `${imageBaseUrl}/h632${person.profile_path}` : null,
-      })),
-      directors: directors.map((person) => ({
-        id: person.id,
-        name: person.name,
-        originalName: person.original_name,
-        profilePath: person.profile_path ? `${imageBaseUrl}/h632${person.profile_path}` : null,
-      })),
+      actors: castPeople.map(({ role: _role, ...person }) => person),
+      directors: directors.map(({ role: _role, ...person }) => person),
+      people,
     };
   }
 
@@ -157,6 +176,22 @@ export class TmdbClient {
     const response = await fetch(url, { headers: { accept: "application/json" } });
     if (!response.ok) throw new Error(`TMDB ${pathname} failed: ${response.status} ${response.statusText}`);
     return response.json() as Promise<T>;
+  }
+}
+
+function roleForTmdbJob(job?: string): PersonRole | null {
+  switch (job?.trim().toLocaleLowerCase()) {
+    case "director": return "director";
+    case "writer":
+    case "screenplay":
+    case "story":
+    case "teleplay": return "writer";
+    case "director of photography":
+    case "cinematography": return "cinematographer";
+    case "composer":
+    case "original music composer":
+    case "music": return "composer";
+    default: return null;
   }
 }
 

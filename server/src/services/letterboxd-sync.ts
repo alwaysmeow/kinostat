@@ -1,6 +1,7 @@
 import { XMLParser } from "fast-xml-parser";
 import type { AppDatabase } from "../db.js";
 import { TmdbClient } from "./tmdb.js";
+import { replaceFilmPeople } from "./film-people.js";
 
 interface RssItem {
   link?: string;
@@ -78,13 +79,14 @@ export async function syncLetterboxd(db: AppDatabase, options: SyncOptions) {
       countries_json = ?, genres_json = ?, actors_json = ?, directors_json = ?, enriched_at = CURRENT_TIMESTAMP
       WHERE tmdb_id = ? AND tmdb_media_type = ?`);
     for (const [index, item] of rated.entries()) {
-      const film = findFilm.get(item.tmdbId, item.mediaType) as { enriched_at: string | null };
+      const film = findFilm.get(item.tmdbId, item.mediaType) as { id: number; enriched_at: string | null };
       if (film.enriched_at) continue;
       options.onProgress?.(`[${index + 1}/${rated.length}] ${item.title} (${item.year})`);
       const metadata = await tmdb.getFilm(item.tmdbId, item.year, item.mediaType);
       update.run(metadata.posterBaseUrl,
         JSON.stringify(metadata.countries), JSON.stringify(metadata.genres),
         JSON.stringify(metadata.actors), JSON.stringify(metadata.directors), item.tmdbId, item.mediaType);
+      replaceFilmPeople(db, film.id, metadata.people);
       enriched++;
     }
   }

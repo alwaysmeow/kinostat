@@ -5,6 +5,7 @@ import {
     type Film,
     type Person,
     InfoTabStatus,
+    type PersonRole,
     type iFilters,
     type FilmAttribute,
 } from "../common/types";
@@ -31,13 +32,27 @@ export default class StoreMixin extends Vue {
     }
 
     get actors(): Person[] {
-        const store = useStatistic();
-        return store.actors;
+        return useStatistic().people.actor;
     }
 
     get directors(): Person[] {
-        const store = useStatistic();
-        return store.directors;
+        return useStatistic().people.director;
+    }
+
+    getPeopleByRole(role: PersonRole): Person[] {
+        return useStatistic().people[role];
+    }
+
+    getPersonByRole(role: PersonRole, id: number): Person | undefined {
+        return useStatistic().people[role].find((person) => person.id === id);
+    }
+
+    setPeople(role: PersonRole, people: Person[]): void {
+        useStatistic().setPeople(role, people);
+    }
+
+    addPerson(role: PersonRole, person: Person): void {
+        useStatistic().addPerson(role, person);
     }
 
     get countries() {
@@ -65,11 +80,11 @@ export default class StoreMixin extends Vue {
     }
 
     setActors(actors: Person[]): void {
-        useStatistic().setActors(actors);
+        useStatistic().setPeople("actor", actors);
     }
 
     setDirectors(directors: Person[]): void {
-        useStatistic().setDirectors(directors);
+        useStatistic().setPeople("director", directors);
     }
 
     getFilm(id: number): Film | undefined {
@@ -78,16 +93,16 @@ export default class StoreMixin extends Vue {
     }
 
     setPersonAttributes(
-        list: "directors" | "actors",
+        list: PersonRole,
         id: number,
         attributes: Partial<Person>
     ): void {
         const store = useStatistic();
-        const personIndex = store[list].findIndex((person) => person.id === id);
+        const personIndex = store.people[list].findIndex((person) => person.id === id);
         if (personIndex !== -1) {
             store.$patch((state) => {
-                state[list][personIndex] = {
-                    ...state[list][personIndex],
+                    state.people[list][personIndex] = {
+                    ...state.people[list][personIndex],
                     ...attributes,
                 };
             });
@@ -95,31 +110,27 @@ export default class StoreMixin extends Vue {
     }
 
     addDirector(director: Person): void {
-        const store = useStatistic();
-        store.addDirector(director);
+        this.addPerson("director", director);
     }
 
     getDirector(id: number): Person | undefined {
-        const store = useStatistic();
-        return store.directors.find((director) => director.id === id);
+        return this.getPersonByRole("director", id);
     }
 
     setDirectorAttributes(id: number, attributes: Partial<Person>): void {
-        this.setPersonAttributes("directors", id, attributes);
+        this.setPersonAttributes("director", id, attributes);
     }
 
     addActor(actor: Person): void {
-        const store = useStatistic();
-        store.addActor(actor);
+        this.addPerson("actor", actor);
     }
 
     getActor(id: number): Person | undefined {
-        const store = useStatistic();
-        return store.actors.find((actor) => actor.id === id);
+        return this.getPersonByRole("actor", id);
     }
 
     setActorAttributes(id: number, attributes: Partial<Person>): void {
-        this.setPersonAttributes("actors", id, attributes);
+        this.setPersonAttributes("actor", id, attributes);
     }
 
     setCountries(countries: FilmAttribute[]) {

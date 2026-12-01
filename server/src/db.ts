@@ -66,8 +66,79 @@ export function createDatabase(filename = config.databasePath): AppDatabase {
   }
   migrateGlobalTmdbIdUniqueness(db);
   mergeDuplicateFilms(db);
+  db.exec(`CREATE TABLE IF NOT EXISTS people (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    original_name TEXT,
+    profile_path TEXT
+  );
+  CREATE TABLE IF NOT EXISTS film_people (
+    film_id INTEGER NOT NULL REFERENCES films(id) ON DELETE CASCADE,
+    person_id INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK(role IN ('actor', 'director', 'writer', 'cinematographer', 'composer')),
+    role_details TEXT,
+    position INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (film_id, person_id, role)
+  )`);
+  migrateFilmPeopleSchema(db);
+  migrateFilmPeople(db);
   applyStoredRatingDateOverrides(db);
   return db;
+}
+
+function migrateFilmPeopleSchema(db: AppDatabase) {
+  const columns = db.prepare("PRAGMA table_info(film_people)").all() as Array<{ name: string }>;
+  const columnNames = new Set(columns.map((column) => column.name));
+  if (columnNames.has("name")) {
+    db.transaction(() => {
+      db.exec(`CREATE TABLE film_people_new (
+        film_id INTEGER NOT NULL REFERENCES films(id) ON DELETE CASCADE,
+        person_id INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+        role TEXT NOT NULL CHECK(role IN ('actor', 'director', 'writer', 'cinematographer', 'composer')),
+        role_details TEXT,
+        position INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (film_id, person_id, role)
+      )`);
+      db.exec(`INSERT OR IGNORE INTO people (id, name, original_name, profile_path)
+        SELECT person_id, MAX(name), MAX(original_name), MAX(profile_path)
+        FROM film_people GROUP BY person_id`);
+      const position = columnNames.has("position") ? "position" : "rowid";
+      db.exec(`INSERT OR IGNORE INTO film_people_new
+        (film_id, person_id, role, role_details, position)
+        SELECT film_id, person_id, role, role_details, ${position} FROM film_people`);
+      db.exec("DROP TABLE film_people; ALTER TABLE film_people_new RENAME TO film_people");
+    })();
+  } else if (!columnNames.has("position")) {
+    db.exec("ALTER TABLE film_people ADD COLUMN position INTEGER NOT NULL DEFAULT 0");
+  }
+  db.exec("CREATE INDEX IF NOT EXISTS film_people_role_film_idx ON film_people(role, film_id)");
+}
+
+function migrateFilmPeople(db: AppDatabase) {
+  const films = db.prepare("SELECT id, actors_json, directors_json FROM films").all() as Array<{
+    id: number; actors_json: string; directors_json: string;
+  }>;
+  const insert = db.prepare(`INSERT OR IGNORE INTO film_people
+    (film_id, person_id, role, role_details, position)
+    VALUES (?, ?, ?, ?, ?)`);
+  const upsertPerson = db.prepare(`INSERT INTO people (id, name, original_name, profile_path)
+    VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET
+      name = excluded.name,
+      original_name = COALESCE(excluded.original_name, people.original_name),
+      profile_path = COALESCE(excluded.profile_path, people.profile_path)`);
+  db.transaction(() => {
+    for (const film of films) {
+      for (const [role, json] of [["actor", film.actors_json], ["director", film.directors_json]] as const) {
+        let people: Array<{ id?: number; name?: string; originalName?: string; profilePath?: string | null; roleDetails?: string }>;
+        try { people = JSON.parse(json); } catch { continue; }
+        for (const [position, person] of people.entries()) {
+          if (!Number.isInteger(person.id) || !person.name) continue;
+          upsertPerson.run(person.id, person.name, person.originalName ?? null, person.profilePath ?? null);
+          insert.run(film.id, person.id, role, person.roleDetails ?? null, position);
+        }
+      }
+    }
+  })();
 }
 
 function migrateGlobalTmdbIdUniqueness(db: AppDatabase) {
