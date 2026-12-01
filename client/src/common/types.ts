@@ -9,13 +9,23 @@ export interface Vote {
 }
 
 export interface Film {
-    actors: Person[],
+    actors: FilmPersonSummary[],
     countries: string[],
-    directors: Person[],
+    directors: FilmPersonSummary[],
+    writers: FilmPersonSummary[],
+    cinematographers: FilmPersonSummary[],
+    composers: FilmPersonSummary[],
     genres: string[],
     id: number,
     posterBaseUrl: string,
     [key: string]: any,
+}
+
+export interface FilmPersonSummary {
+    id: number,
+    name: string,
+    roleDetails?: string,
+    profilePath?: string | null,
 }
 
 export interface Person {

@@ -199,6 +199,9 @@ describe("Letterboxd-compatible API", () => {
     const person = (await request(createApp(db)).get("/api/actors?user_id=1").expect(200)).body[0];
     assert.deepEqual(person.films, [Number(film.lastInsertRowid)]);
     assert.equal(person.averageVote, 4);
+    const details = (await request(createApp(db)).get("/api/object?type=person&user_id=1&role=actor&id=10").expect(200)).body.person;
+    assert.deepEqual(details.films, [Number(film.lastInsertRowid)]);
+    assert.equal(details.averageVote, 4);
   });
 
   it("syncs rated films from a public Letterboxd RSS feed", async () => {

@@ -60,6 +60,13 @@ export default class QueryMixin extends Vue {
         return data.person ?? null;
     }
 
+    async getPersonRolesQuery(id: number, userId: string): Promise<PersonRole[]> {
+        const URL = `/api/person-roles?id=${id}&user_id=${encodeURIComponent(userId)}`;
+        const response = await fetch(URL);
+        if (!response.ok) throw new Error(`Request ${URL} execution failed: ${response.status}`);
+        return response.json();
+    }
+
     async getVotes(userId: string | number): Promise<Vote[]> {
         const URL = `/api/votes?user_id=${userId}`;
         const response: Vote[] = await fetch(URL).then((response) =>

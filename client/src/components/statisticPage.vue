@@ -128,7 +128,7 @@ export default class StatisticPageComponent extends mixins(
 
     get infoTabContentKey() {
         if (this.isPersonInfoTab()) {
-            return `${this.infoTabStatus}:${this.selectedObjectId ?? ""}`;
+            return `person:${this.selectedObjectId ?? ""}`;
         }
         switch (this.infoTabStatus) {
             case InfoTabStatus.Film:

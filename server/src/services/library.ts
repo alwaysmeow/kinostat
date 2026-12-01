@@ -1,6 +1,6 @@
 import type { AppDatabase } from "../db.js";
 import type { FilmRow, PersonRole, PersonSummary, VoteRow } from "../types.js";
-import { parseJson } from "../types.js";
+import { parseJson, PERSON_ROLES } from "../types.js";
 import { normalizeGenres } from "./genres.js";
 
 export class LibraryService {
@@ -57,6 +57,9 @@ export class LibraryService {
       genres: [],
       actors: [],
       directors: [],
+      writers: [],
+      cinematographers: [],
+      composers: [],
       detailsLoaded: false,
     }));
   }
@@ -65,7 +68,7 @@ export class LibraryService {
     const credits = this.db.prepare(`SELECT p.id, p.name, p.original_name AS originalName,
         p.profile_path AS profilePath, fp.role_details AS roleDetails, fp.role
       FROM film_people fp JOIN people p ON p.id = fp.person_id
-      WHERE fp.film_id = ? AND fp.role IN ('actor', 'director')
+      WHERE fp.film_id = ?
       ORDER BY fp.position, p.id`).all(row.id) as Array<PersonSummary & { role: PersonRole }>;
     return {
       id: row.id,
@@ -78,6 +81,9 @@ export class LibraryService {
       genres: normalizeGenres(parseJson<string[]>(row.genres_json)),
       actors: displayActors(credits.filter((person) => person.role === "actor")),
       directors: credits.filter((person) => person.role === "director"),
+      writers: credits.filter((person) => person.role === "writer"),
+      cinematographers: credits.filter((person) => person.role === "cinematographer"),
+      composers: credits.filter((person) => person.role === "composer"),
       detailsLoaded: true,
     };
   }
@@ -135,7 +141,35 @@ export class LibraryService {
   }
 
   getPerson(userId: string, id: number, role: PersonRole) {
-    return this.getPeople(userId, role).find((person) => person.id === id) ?? null;
+    const credits = this.db.prepare(`SELECT p.id, p.name, p.original_name AS originalName,
+        p.profile_path AS profilePath, fp.role_details AS roleDetails,
+        fp.film_id AS filmId, r.value
+      FROM film_people fp
+      JOIN people p ON p.id = fp.person_id
+      JOIN ratings r ON r.film_id = fp.film_id
+      WHERE r.user_id = ? AND fp.person_id = ? AND fp.role = ?
+      ORDER BY fp.film_id`).all(userId, id, role) as Array<
+        PersonSummary & { filmId: number; value: number }
+      >;
+    const first = credits[0];
+    if (!first) return null;
+    const uniqueCredits = [...new Map(credits.map((credit) => [credit.filmId, credit])).values()];
+    const { profilePath, filmId: _filmId, value: _value, ...person } = first;
+    return {
+      ...person,
+      films: uniqueCredits.map((credit) => credit.filmId),
+      averageVote: average(uniqueCredits.map((credit) => credit.value)),
+      filmography: uniqueCredits.map((credit) => ({ id: credit.filmId, contextData: { role } })),
+      img: { photo: profilePath ? { x1: profilePath, x2: profilePath } : {} },
+    };
+  }
+
+  getPersonRoles(userId: string, id: number): PersonRole[] {
+    const rows = this.db.prepare(`SELECT DISTINCT fp.role
+      FROM film_people fp JOIN ratings r ON r.film_id = fp.film_id
+      WHERE r.user_id = ? AND fp.person_id = ?`).all(userId, id) as Array<{ role: PersonRole }>;
+    const available = new Set(rows.map((row) => row.role));
+    return PERSON_ROLES.filter((role) => available.has(role));
   }
 
   getAttributes(userId: string, field: "countries_json" | "genres_json") {

@@ -19,6 +19,7 @@ const personObjectQuery = z.object({
   role: z.enum(PERSON_ROLES),
 });
 const peopleQuery = userQuery.extend({ role: z.enum(PERSON_ROLES) });
+const personRolesQuery = userQuery.extend({ id: z.coerce.number().int().positive() });
 
 export function createApp(db: AppDatabase) {
   const app = express();
@@ -96,6 +97,11 @@ export function createApp(db: AppDatabase) {
     const query = peopleQuery.safeParse(request.query);
     if (!query.success) return response.status(400).json({ error: "user_id and a supported role are necessary" });
     return response.json(library.getPeople(query.data.user_id, query.data.role));
+  });
+  app.get("/api/person-roles", (request, response) => {
+    const query = personRolesQuery.safeParse(request.query);
+    if (!query.success) return response.status(400).json({ error: "user_id and person id are necessary" });
+    return response.json(library.getPersonRoles(query.data.user_id, query.data.id));
   });
   app.get("/api/actors", userHandler((service, id) => service.getPeople(id, "actor"), library));
   app.get("/api/directors", userHandler((service, id) => service.getPeople(id, "director"), library));
