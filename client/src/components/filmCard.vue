@@ -277,7 +277,7 @@ export default class FilmCardComponent extends mixins(StoreMixin, QueryMixin) {
 
     .film-card-rated
         color: var(--secondary-text-color)
-        font-size: 0.9rem
+        font-size: 1.1rem
 
     .film-card-rating
         color: var(--value-color)
