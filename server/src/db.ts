@@ -29,8 +29,6 @@ export function createDatabase(filename = config.databasePath): AppDatabase {
       poster_base_url TEXT,
       countries_json TEXT NOT NULL DEFAULT '[]',
       genres_json TEXT NOT NULL DEFAULT '[]',
-      actors_json TEXT NOT NULL DEFAULT '[]',
-      directors_json TEXT NOT NULL DEFAULT '[]',
       enriched_at TEXT,
       UNIQUE(tmdb_media_type, tmdb_id)
     );
@@ -81,7 +79,7 @@ export function createDatabase(filename = config.databasePath): AppDatabase {
     PRIMARY KEY (film_id, person_id, role)
   )`);
   migrateFilmPeopleSchema(db);
-  migrateFilmPeople(db);
+  migrateLegacyFilmPeople(db);
   applyStoredRatingDateOverrides(db);
   return db;
 }
@@ -114,7 +112,9 @@ function migrateFilmPeopleSchema(db: AppDatabase) {
   db.exec("CREATE INDEX IF NOT EXISTS film_people_role_film_idx ON film_people(role, film_id)");
 }
 
-function migrateFilmPeople(db: AppDatabase) {
+function migrateLegacyFilmPeople(db: AppDatabase) {
+  const filmColumns = db.prepare("PRAGMA table_info(films)").all() as Array<{ name: string }>;
+  if (!filmColumns.some((column) => column.name === "actors_json")) return;
   const films = db.prepare("SELECT id, actors_json, directors_json FROM films").all() as Array<{
     id: number; actors_json: string; directors_json: string;
   }>;
@@ -138,6 +138,7 @@ function migrateFilmPeople(db: AppDatabase) {
         }
       }
     }
+    db.exec("ALTER TABLE films DROP COLUMN actors_json; ALTER TABLE films DROP COLUMN directors_json");
   })();
 }
 
@@ -154,6 +155,13 @@ function migrateGlobalTmdbIdUniqueness(db: AppDatabase) {
   });
   if (!hasGlobalTmdbIdConstraint) return;
 
+  const filmColumns = db.prepare("PRAGMA table_info(films)").all() as Array<{ name: string }>;
+  const hasLegacyPeople = filmColumns.some((column) => column.name === "actors_json");
+  const legacyDefinitions = hasLegacyPeople
+    ? ", actors_json TEXT NOT NULL DEFAULT '[]', directors_json TEXT NOT NULL DEFAULT '[]'"
+    : "";
+  const legacyColumns = hasLegacyPeople ? ", actors_json, directors_json" : "";
+
   db.pragma("foreign_keys = OFF");
   try {
     db.exec(`
@@ -167,21 +175,17 @@ function migrateGlobalTmdbIdUniqueness(db: AppDatabase) {
         letterboxd_uri TEXT NOT NULL UNIQUE,
         poster_base_url TEXT,
         countries_json TEXT NOT NULL DEFAULT '[]',
-        genres_json TEXT NOT NULL DEFAULT '[]',
-        actors_json TEXT NOT NULL DEFAULT '[]',
-        directors_json TEXT NOT NULL DEFAULT '[]',
+        genres_json TEXT NOT NULL DEFAULT '[]'${legacyDefinitions},
         enriched_at TEXT,
         UNIQUE(tmdb_media_type, tmdb_id)
       );
       INSERT INTO films_new (
         id, tmdb_id, tmdb_media_type, title, year, letterboxd_uri,
-        poster_base_url, countries_json, genres_json, actors_json,
-        directors_json, enriched_at
+        poster_base_url, countries_json, genres_json${legacyColumns}, enriched_at
       )
       SELECT
         id, tmdb_id, tmdb_media_type, title, year, letterboxd_uri,
-        poster_base_url, countries_json, genres_json, actors_json,
-        directors_json, enriched_at
+        poster_base_url, countries_json, genres_json${legacyColumns}, enriched_at
       FROM films;
       DROP TABLE films;
       ALTER TABLE films_new RENAME TO films;

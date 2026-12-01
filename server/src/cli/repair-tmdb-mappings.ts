@@ -16,7 +16,7 @@ const findFilm = db.prepare(`
 const updateFilm = db.prepare(`
   UPDATE films SET
     tmdb_id = ?, tmdb_media_type = ?, poster_base_url = COALESCE(poster_base_url, ?),
-    countries_json = ?, genres_json = ?, actors_json = ?, directors_json = ?,
+    countries_json = ?, genres_json = ?,
     enriched_at = CURRENT_TIMESTAMP
   WHERE id = ?
 `);
@@ -32,17 +32,17 @@ try {
     if (!film) continue;
 
     const metadata = await tmdb.getFilm(mapping.tmdbId, film.year, mapping.mediaType);
-    updateFilm.run(
-      metadata.tmdbId,
-      metadata.mediaType,
-      metadata.posterBaseUrl,
-      JSON.stringify(metadata.countries),
-      JSON.stringify(metadata.genres),
-      JSON.stringify(metadata.actors),
-      JSON.stringify(metadata.directors),
-      film.id,
-    );
-    replaceFilmPeople(db, film.id, metadata.people);
+    db.transaction(() => {
+      updateFilm.run(
+        metadata.tmdbId,
+        metadata.mediaType,
+        metadata.posterBaseUrl,
+        JSON.stringify(metadata.countries),
+        JSON.stringify(metadata.genres),
+        film.id,
+      );
+      replaceFilmPeople(db, film.id, metadata.people);
+    })();
     console.log(`${film.title} (${film.year}) -> ${mapping.mediaType}/${mapping.tmdbId}`);
   }
 } finally {

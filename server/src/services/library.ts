@@ -62,6 +62,11 @@ export class LibraryService {
   }
 
   private formatFilm(row: FilmRow) {
+    const credits = this.db.prepare(`SELECT p.id, p.name, p.original_name AS originalName,
+        p.profile_path AS profilePath, fp.role_details AS roleDetails, fp.role
+      FROM film_people fp JOIN people p ON p.id = fp.person_id
+      WHERE fp.film_id = ? AND fp.role IN ('actor', 'director')
+      ORDER BY fp.position, p.id`).all(row.id) as Array<PersonSummary & { role: PersonRole }>;
     return {
       id: row.id,
       tmdbId: row.tmdb_id,
@@ -71,8 +76,8 @@ export class LibraryService {
       posterBaseUrl: row.poster_base_url,
       countries: normalizeCountries(parseJson<string[]>(row.countries_json)),
       genres: normalizeGenres(parseJson<string[]>(row.genres_json)),
-      actors: displayActors(parseJson<PersonSummary[]>(row.actors_json)),
-      directors: parseJson<PersonSummary[]>(row.directors_json),
+      actors: displayActors(credits.filter((person) => person.role === "actor")),
+      directors: credits.filter((person) => person.role === "director"),
       detailsLoaded: true,
     };
   }
@@ -97,19 +102,14 @@ export class LibraryService {
     }
     const eligibleActorIds = role === "actor"
       ? new Set(films.flatMap((film) => {
-          const cast = peopleByFilm.get(film.id)
-            ?? parseJson<PersonSummary[]>(film.actors_json);
+          const cast = peopleByFilm.get(film.id) ?? [];
           return cast.slice(0, 5)
             .filter((person) => Boolean(person.profilePath))
             .map((person) => person.id);
         }))
       : null;
     for (const film of films) {
-      let stored = peopleByFilm.get(film.id) ?? [];
-      // Keep reading legacy JSON written by older import tools and API clients.
-      if (!stored.length && (role === "actor" || role === "director")) {
-        stored = parseJson<PersonSummary[]>(role === "actor" ? film.actors_json : film.directors_json);
-      }
+      const stored = peopleByFilm.get(film.id) ?? [];
       const list = role === "actor"
         ? stored.filter((person) => Boolean(person.profilePath) && eligibleActorIds!.has(person.id))
         : stored;

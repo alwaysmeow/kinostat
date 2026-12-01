@@ -87,7 +87,7 @@ export async function importLetterboxd(db: AppDatabase, options: ImportOptions) 
     const tmdb = new TmdbClient();
     if (!tmdb.enabled) throw new Error("TMDB_API_KEY is required when --enrich is used");
     const update = db.prepare(`UPDATE films SET tmdb_id = ?, tmdb_media_type = ?, poster_base_url = COALESCE(poster_base_url, ?),
-      countries_json = ?, genres_json = ?, actors_json = ?, directors_json = ?, enriched_at = CURRENT_TIMESTAMP
+      countries_json = ?, genres_json = ?, enriched_at = CURRENT_TIMESTAMP
       WHERE id = ?`);
     const updateTmdbPoster = db.prepare("UPDATE films SET poster_base_url = ? WHERE id = ?");
     await mapWithConcurrency(ratings, 6, async (rating, index) => {
@@ -107,10 +107,11 @@ export async function importLetterboxd(db: AppDatabase, options: ImportOptions) 
           );
           const poster = metadata.posterBaseUrl
             ?? (!film.poster_base_url ? await getLetterboxdPoster(rating.uri) : null);
-          update.run(metadata.tmdbId, metadata.mediaType, poster,
-            JSON.stringify(metadata.countries), JSON.stringify(metadata.genres),
-            JSON.stringify(metadata.actors), JSON.stringify(metadata.directors), film.id);
-          replaceFilmPeople(db, film.id, metadata.people);
+          db.transaction(() => {
+            update.run(metadata.tmdbId, metadata.mediaType, poster,
+              JSON.stringify(metadata.countries), JSON.stringify(metadata.genres), film.id);
+            replaceFilmPeople(db, film.id, metadata.people);
+          })();
           if (film.poster_base_url?.includes("image.tmdb.org") && poster) {
             updateTmdbPoster.run(poster, film.id);
           }
@@ -123,10 +124,11 @@ export async function importLetterboxd(db: AppDatabase, options: ImportOptions) 
         : await tmdb.findFilm(rating.title, rating.year);
       if (!metadata) return;
       const poster = metadata.posterBaseUrl ?? await getLetterboxdPoster(rating.uri);
-      update.run(metadata.tmdbId, metadata.mediaType, poster,
-        JSON.stringify(metadata.countries), JSON.stringify(metadata.genres),
-        JSON.stringify(metadata.actors), JSON.stringify(metadata.directors), film.id);
-      replaceFilmPeople(db, film.id, metadata.people);
+      db.transaction(() => {
+        update.run(metadata.tmdbId, metadata.mediaType, poster,
+          JSON.stringify(metadata.countries), JSON.stringify(metadata.genres), film.id);
+        replaceFilmPeople(db, film.id, metadata.people);
+      })();
       enriched++;
     });
   }

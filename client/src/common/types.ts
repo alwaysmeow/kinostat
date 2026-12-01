@@ -80,12 +80,6 @@ export enum TabIndex {
 export interface iFilters {
     selectedVoteValues: boolean[],
     filmYearRange: number[],
-
-    directorVoteRange: number[],
-    directorFilmCountRange: number[],
-    directorBirthYearRange: number[],
-
-    actorVoteRange: number[],
-    actorFilmCountRange: number[],
-    actorBirthYearRange: number[],
+    personVoteRanges: Record<PersonRole, number[]>,
+    personFilmCountRanges: Record<PersonRole, number[]>,
 }

@@ -16,7 +16,6 @@ const films = db.prepare(`
   WHERE tmdb_id IS NOT NULL
   ORDER BY id
 `).all() as Array<{ id: number; tmdbId: number; mediaType: "movie" | "tv"; year: number; title: string }>;
-const update = db.prepare("UPDATE films SET actors_json = ?, directors_json = ? WHERE id = ?");
 
 let nextIndex = 0;
 let refreshed = 0;
@@ -26,10 +25,9 @@ async function worker() {
     const index = nextIndex++;
     const film = films[index]!;
     const metadata = await tmdb.getFilm(film.tmdbId, film.year, film.mediaType);
-    update.run(JSON.stringify(metadata.actors), JSON.stringify(metadata.directors), film.id);
     replaceFilmPeople(db, film.id, metadata.people);
     refreshed++;
-    console.log(`[${refreshed}/${films.length}] ${film.title} (${film.year}): ${metadata.actors.length} actors`);
+    console.log(`[${refreshed}/${films.length}] ${film.title} (${film.year}): ${metadata.people.filter((person) => person.role === "actor").length} actors`);
   }
 }
 

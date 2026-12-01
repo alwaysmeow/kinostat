@@ -76,17 +76,18 @@ export async function syncLetterboxd(db: AppDatabase, options: SyncOptions) {
     const tmdb = new TmdbClient();
     if (!tmdb.enabled) throw new Error("TMDB_API_KEY is required for metadata enrichment");
     const update = db.prepare(`UPDATE films SET poster_base_url = COALESCE(poster_base_url, ?),
-      countries_json = ?, genres_json = ?, actors_json = ?, directors_json = ?, enriched_at = CURRENT_TIMESTAMP
+      countries_json = ?, genres_json = ?, enriched_at = CURRENT_TIMESTAMP
       WHERE tmdb_id = ? AND tmdb_media_type = ?`);
     for (const [index, item] of rated.entries()) {
       const film = findFilm.get(item.tmdbId, item.mediaType) as { id: number; enriched_at: string | null };
       if (film.enriched_at) continue;
       options.onProgress?.(`[${index + 1}/${rated.length}] ${item.title} (${item.year})`);
       const metadata = await tmdb.getFilm(item.tmdbId, item.year, item.mediaType);
-      update.run(metadata.posterBaseUrl,
-        JSON.stringify(metadata.countries), JSON.stringify(metadata.genres),
-        JSON.stringify(metadata.actors), JSON.stringify(metadata.directors), item.tmdbId, item.mediaType);
-      replaceFilmPeople(db, film.id, metadata.people);
+      db.transaction(() => {
+        update.run(metadata.posterBaseUrl,
+          JSON.stringify(metadata.countries), JSON.stringify(metadata.genres), item.tmdbId, item.mediaType);
+        replaceFilmPeople(db, film.id, metadata.people);
+      })();
       enriched++;
     }
   }

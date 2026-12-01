@@ -67,31 +67,14 @@ export default class DirectorsListComponent extends mixins(StoreMixin) {
     }
 
     get filteredPersons(): Person[] {
-        let filterFunction: (person: Person) => boolean;
-
-        if (this.$props.list === "director") {
-            filterFunction = (person: Person): boolean => {
-                return (
-                    person.films.length >= this.filters.directorFilmCountRange[0] &&
-                    person.films.length <= this.filters.directorFilmCountRange[1] &&
-                    person.averageVote >= this.filters.directorVoteRange[0] &&
-                    person.averageVote <= this.filters.directorVoteRange[1]
-                    // and birth year
-                );
-            };
-        } else if (this.$props.list === "actor") {
-            filterFunction = (person: Person): boolean => {
-                return (
-                    person.films.length >= this.filters.actorFilmCountRange[0] &&
-                    person.films.length <= this.filters.actorFilmCountRange[1] &&
-                    person.averageVote >= this.filters.actorVoteRange[0] &&
-                    person.averageVote <= this.filters.actorVoteRange[1]
-                    // and birth year
-                );
-            };
-        } else return [...this.persons];
-
-        return [...this.persons].filter(filterFunction);
+        const filmCountRange = this.filters.personFilmCountRanges[this.$props.list];
+        const voteRange = this.filters.personVoteRanges[this.$props.list];
+        return this.persons.filter((person) =>
+            person.films.length >= filmCountRange[0] &&
+            person.films.length <= filmCountRange[1] &&
+            person.averageVote >= voteRange[0] &&
+            person.averageVote <= voteRange[1]
+        );
     }
 
     get sortedPersons(): Person[] {

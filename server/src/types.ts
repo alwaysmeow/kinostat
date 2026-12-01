@@ -23,8 +23,6 @@ export interface FilmRow {
   poster_base_url: string | null;
   countries_json: string;
   genres_json: string;
-  actors_json: string;
-  directors_json: string;
   enriched_at: string | null;
 }
 

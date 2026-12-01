@@ -60,6 +60,6 @@ The legacy-compatible API is served at `http://localhost:8080/api`.
 
 ## People and credits
 
-TMDB people are stored once in `people`. The `film_people` relation links each person to a film and records their normalized role (`actor`, `director`, `writer`, `cinematographer` or `composer`), role details and credit order. Startup migration copies existing actor and director JSON into these tables, so existing libraries do not need to be re-imported. Legacy film JSON and `/api/actors` and `/api/directors` remain available during the transition.
+TMDB people are stored once in `people`. The `film_people` relation links each person to a film and records their normalized role (`actor`, `director`, `writer`, `cinematographer` or `composer`), role details and credit order. Startup migration copies existing actor and director credits into these tables and removes the old film columns. Existing libraries do not need to be re-imported. `/api/actors` and `/api/directors` remain available as aliases.
 
 Use `GET /api/people?user_id=<id>&role=<role>` for the role-based people list. Adding a profession requires mapping its TMDB credit jobs in `services/tmdb.ts`, adding the role to the server and client role catalogs, and exposing it in the People navigation.

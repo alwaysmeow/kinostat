@@ -11,6 +11,7 @@ import { importLetterboxd } from "./services/letterboxd-import.js";
 import { syncLetterboxd } from "./services/letterboxd-sync.js";
 import { applyStoredRatingDateOverrides } from "./services/rating-date-overrides.js";
 import { getTmdbMappingOverride } from "./services/tmdb-overrides.js";
+import { replaceFilmPeople } from "./services/film-people.js";
 
 let db: AppDatabase | undefined;
 const temporaryDirectories: string[] = [];
@@ -59,10 +60,13 @@ describe("Letterboxd-compatible API", () => {
     db = createDatabase(":memory:");
     db.prepare("INSERT INTO users (id, username) VALUES (?, ?)").run("1", "tester");
     const film = db.prepare(`INSERT INTO films
-      (title, year, letterboxd_uri, countries_json, genres_json, actors_json, directors_json)
-      VALUES (?, ?, ?, ?, ?, ?, ?)`)
-      .run("Example", 2026, "https://letterboxd.com/film/example/", '["США"]', '["драма"]',
-        '[{"id":7,"name":"Actor","profilePath":"https://example.com/actor.jpg"}]', '[{"id":8,"name":"Director"}]');
+      (title, year, letterboxd_uri, countries_json, genres_json)
+      VALUES (?, ?, ?, ?, ?)`)
+      .run("Example", 2026, "https://letterboxd.com/film/example/", '["США"]', '["драма"]');
+    replaceFilmPeople(db, Number(film.lastInsertRowid), [
+      { id: 7, name: "Actor", profilePath: "https://example.com/actor.jpg", role: "actor" },
+      { id: 8, name: "Director", role: "director" },
+    ]);
     db.prepare("INSERT INTO ratings (user_id, film_id, value, rated_at) VALUES (?, ?, ?, ?)")
       .run("1", film.lastInsertRowid, 8, "2026-11-22");
     db.prepare(`INSERT INTO rating_date_overrides (user_id, film_id, rated_at)
@@ -150,20 +154,20 @@ describe("Letterboxd-compatible API", () => {
       profilePath: `https://example.com/actor-${index + 1}.jpg`,
     }));
     const insertFilm = db.prepare(`INSERT INTO films
-      (title, year, letterboxd_uri, actors_json)
-      VALUES (?, ?, ?, ?)`);
+      (title, year, letterboxd_uri)
+      VALUES (?, ?, ?)`);
     const ensemble = insertFilm.run(
       "Ensemble",
       2026,
       "https://letterboxd.com/film/ensemble/",
-      JSON.stringify(actors),
     );
     const leadingRole = insertFilm.run(
       "Leading Role",
       2025,
       "https://letterboxd.com/film/leading-role/",
-      JSON.stringify([actors[5]]),
     );
+    replaceFilmPeople(db, Number(ensemble.lastInsertRowid), actors.map((actor) => ({ ...actor, role: "actor" })));
+    replaceFilmPeople(db, Number(leadingRole.lastInsertRowid), [{ ...actors[5]!, role: "actor" }]);
     const addRating = db.prepare("INSERT INTO ratings (user_id, film_id, value) VALUES (?, ?, ?)");
     addRating.run("1", ensemble.lastInsertRowid, 8);
     addRating.run("1", leadingRole.lastInsertRowid, 9);
@@ -185,9 +189,10 @@ describe("Letterboxd-compatible API", () => {
       { id: 10, name: "Olivia Colman", profilePath: "https://example.com/olivia.jpg", roleDetails: "Role one" },
       { id: 10, name: "Olivia Colman", profilePath: "https://example.com/olivia.jpg", roleDetails: "Role two" },
     ];
-    const film = db.prepare(`INSERT INTO films (title, year, letterboxd_uri, actors_json)
-      VALUES (?, ?, ?, ?)`)
-      .run("Wicker", 2026, "https://letterboxd.com/film/wicker/", JSON.stringify(actors));
+    const film = db.prepare(`INSERT INTO films (title, year, letterboxd_uri)
+      VALUES (?, ?, ?)`)
+      .run("Wicker", 2026, "https://letterboxd.com/film/wicker/");
+    replaceFilmPeople(db, Number(film.lastInsertRowid), actors.map((actor) => ({ ...actor, role: "actor" })));
     db.prepare("INSERT INTO ratings (user_id, film_id, value) VALUES (?, ?, ?)")
       .run("1", film.lastInsertRowid, 4);
 

@@ -39,48 +39,18 @@
             ></filter-year-slider>
         </div>
 
-        <div v-if="isTab(TabIndex.People) && $props.peopleRole === 'director'" class="filter-tab-content">
+        <div v-if="isTab(TabIndex.People)" class="filter-tab-content">
             <filter-slider
-                v-model="filterParams.directorVoteRange"
+                v-model="filterParams.personVoteRanges[$props.peopleRole]"
                 label="Average rating"
                 :step="0.1"
             ></filter-slider>
 
             <filter-slider
-                v-model="filterParams.directorFilmCountRange"
+                v-model="filterParams.personFilmCountRanges[$props.peopleRole]"
                 label="Rated films"
+                :max="maxPersonFilms"
             ></filter-slider>
-
-            <!-- Commented due to Issue #1
-            <filter-slider
-                v-model="filterParams.directorBirthYearRange"
-                label="Birth year"
-                :min="minDirectorsBirthYears"
-                :max="maxDirectorsBirthYears"
-                :step="1"
-            ></filter-slider> -->
-        </div>
-
-        <div v-if="isTab(TabIndex.People) && $props.peopleRole === 'actor'" class="filter-tab-content">
-            <filter-slider
-                v-model="filterParams.actorVoteRange"
-                label="Average rating"
-                :step="0.1"
-            ></filter-slider>
-
-            <filter-slider
-                v-model="filterParams.actorFilmCountRange"
-                label="Rated films"
-            ></filter-slider>
-
-            <!-- Commented due to Issue #1
-            <filter-slider
-                v-model="filterParams.actorBirthYearRange"
-                label="Birth year"
-                :min="minActorsBirthYears"
-                :max="maxActorsBirthYears"
-                :step="1"
-            ></filter-slider> -->
         </div>
 
         <div class="filter-buttons-block">
@@ -112,11 +82,8 @@ import StoreMixin from "../mixins/store.mixin";
 import { TabIndex, type PersonRole, type iFilters } from "../common/types";
 import {
     startupFilters,
-    AUGUSTE_LUMIERE_BIRTH_YEAR,
     CURRENT_YEAR,
     THE_ARRIVAL_OF_THE_TRAIN_YEAR,
-    DEFAULT_MAX_ACTOR_FILMS,
-    DEFAULT_MAX_DIRECTOR_FILMS,
 } from "../common/const";
 
 type PropsType = {
@@ -136,36 +103,16 @@ export default class FilterTabComponent extends mixins(StoreMixin) {
     earliestFilmYear: number = THE_ARRIVAL_OF_THE_TRAIN_YEAR;
     currentYear: number = CURRENT_YEAR;
 
-    minActorsBirthYears: number = AUGUSTE_LUMIERE_BIRTH_YEAR;
-    maxActorsBirthYears: number = CURRENT_YEAR;
-
-    minDirectorsBirthYears: number = AUGUSTE_LUMIERE_BIRTH_YEAR;
-    maxDirectorsBirthYears: number = CURRENT_YEAR;
-
-    maxActorsFilms: number = DEFAULT_MAX_ACTOR_FILMS;
-    maxDirectorFilms: number = DEFAULT_MAX_DIRECTOR_FILMS;
-
     filterParams: iFilters = startupFilters();
 
     TabIndex = TabIndex;
 
+    get maxPersonFilms(): number {
+        return this.getMaxPersonFilms(this.$props.peopleRole);
+    }
+
     created() {
         this.fetchFilters(this.filterParams);
-
-        const {
-            earliestFilmYear,
-            actorsBirthYears,
-            directorsBirthYears,
-            maxActorsFilms,
-            maxDirectorFilms,
-        } = this.getFilterRanges();
-
-        this.earliestFilmYear = earliestFilmYear;
-        [this.minActorsBirthYears, this.maxActorsBirthYears] = actorsBirthYears;
-        [this.minDirectorsBirthYears, this.maxDirectorsBirthYears] =
-            directorsBirthYears;
-        this.maxActorsFilms = maxActorsFilms;
-        this.maxDirectorFilms = maxDirectorFilms;
 
         const ratedFilmYears = this.votes
             .map((vote) => vote.year)

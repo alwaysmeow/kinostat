@@ -1,5 +1,5 @@
 import { config } from "../config.js";
-import type { FilmPerson, PersonRole, PersonSummary } from "../types.js";
+import type { FilmPerson, PersonRole } from "../types.js";
 import { normalizeGenres } from "./genres.js";
 import type { TmdbMediaType } from "./tmdb-overrides.js";
 
@@ -74,8 +74,6 @@ export interface TmdbFilm {
   posterBaseUrl: string | null;
   countries: string[];
   genres: string[];
-  actors: PersonSummary[];
-  directors: PersonSummary[];
   people: FilmPerson[];
 }
 
@@ -146,7 +144,6 @@ export class TmdbClient {
       });
     }
     const people = [...castPeople, ...crewPeople];
-    const directors = people.filter((person) => person.role === "director");
     return {
       tmdbId: movie.id,
       mediaType,
@@ -155,8 +152,6 @@ export class TmdbClient {
       posterBaseUrl: preferredPoster ? `${imageBaseUrl}/original${preferredPoster}` : null,
       countries: movie.production_countries?.map(countryName).filter((name): name is string => Boolean(name)) ?? [],
       genres: normalizeGenres(movie.genres?.map((item) => item.name.toLocaleLowerCase()) ?? []),
-      actors: castPeople.map(({ role: _role, ...person }) => person),
-      directors: directors.map(({ role: _role, ...person }) => person),
       people,
     };
   }

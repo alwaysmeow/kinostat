@@ -206,20 +206,11 @@ export default class StoreMixin extends Vue {
         store.fetchFilters(filters);
     }
 
-    getFilterRanges() {
-        const store = useFilters();
-        return {
-            earliestFilmYear: store.earliestFilmYear,
-            actorsBirthYears: [
-                store.minActorBirthYear,
-                store.maxActorBirthYear,
-            ],
-            directorsBirthYears: [
-                store.minDirectorBirthYear,
-                store.maxDirectorBirthYear,
-            ],
-            maxActorsFilms: store.maxDirectorFilms,
-            maxDirectorFilms: store.maxDirectorFilms,
-        };
+    getMaxPersonFilms(role: PersonRole): number {
+        return useFilters().maxPersonFilms[role];
+    }
+
+    setMaxPersonFilms(role: PersonRole, maximum: number): void {
+        useFilters().setMaxPersonFilms(role, maximum);
     }
 }

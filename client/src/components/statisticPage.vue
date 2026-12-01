@@ -15,8 +15,7 @@
                 type="button"
                 role="tab"
                 :aria-selected="selectedPeopleRole === profession.role"
-                :class="['people-subtab', { active: selectedPeopleRole === profession.role, 'coming-soon': profession.comingSoon }]"
-                :disabled="profession.comingSoon"
+                :class="['people-subtab', { active: selectedPeopleRole === profession.role }]"
                 @click="selectPeopleRole(profession.role)"
             >
                 {{ profession.title }}
@@ -26,7 +25,7 @@
     <div :class="['page-body', { 'with-info-tab': infoTabStatus !== InfoTabStatus.None }]">
         <div class="tab-content">
             <votes-list v-if="isTab(TabIndex.Votes)" />
-            <person-list :list="selectedPeopleRole" v-if="isTab(TabIndex.People)" />
+            <person-list :list="selectedPeopleRole" :key="selectedPeopleRole" v-if="isTab(TabIndex.People)" />
             <countries-tab v-if="isTab(TabIndex.Countries)"/>
             <genres-tab v-if="isTab(TabIndex.Genres)"/>
             <years-tab v-if="isTab(TabIndex.Years)"/>
@@ -108,11 +107,11 @@ export default class StatisticPageComponent extends mixins(
         "Years",
     ];
     peopleProfessions = [
-        { id: "directors", title: "Directors", role: "director" as PersonRole, comingSoon: false },
-        { id: "actors", title: "Actors", role: "actor" as PersonRole, comingSoon: false },
-        { id: "writers", title: "Writers", role: "writer" as PersonRole, comingSoon: true },
-        { id: "cinematographers", title: "Cinematographers", role: "cinematographer" as PersonRole, comingSoon: true },
-        { id: "composers", title: "Composers", role: "composer" as PersonRole, comingSoon: true },
+        { id: "directors", title: "Directors", role: "director" as PersonRole },
+        { id: "actors", title: "Actors", role: "actor" as PersonRole },
+        { id: "writers", title: "Writers", role: "writer" as PersonRole },
+        { id: "cinematographers", title: "Cinematographers", role: "cinematographer" as PersonRole },
+        { id: "composers", title: "Composers", role: "composer" as PersonRole },
     ];
 
     TabIndex = TabIndex;
@@ -198,6 +197,7 @@ export default class StatisticPageComponent extends mixins(
             }
             return [];
         });
+        this.setMaxPersonFilms(role, items.reduce((maximum, person) => Math.max(maximum, person.films.length), 1));
         this.setPeople(role, items);
     }
 
@@ -282,10 +282,6 @@ export default class StatisticPageComponent extends mixins(
     &:hover:not(.active)
         color: var(--main-text-color)
         background: var(--neutral-shade-one)
-
-    &.coming-soon
-        cursor: default
-        opacity: 0.45
 
     &:focus-visible
         outline: 2px solid var(--kinopoisk-color)
