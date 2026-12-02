@@ -62,7 +62,7 @@
                             @pointerleave="resetPosterTilt"
                             @click="closePoster"
                         >
-                            <img :src="expandedPosterSrc" :alt="film.title" referrerpolicy="no-referrer" />
+                            <img :src="posterSrc" :alt="film.title" referrerpolicy="no-referrer" />
                         </button>
                     </div>
                 </div>
@@ -126,10 +126,6 @@ export default class FilmCardComponent extends mixins(StoreMixin, QueryMixin) {
             return url.replace("/original/", "/w342/");
         }
         return url;
-    }
-
-    get expandedPosterSrc(): string {
-        return this.film.posterBaseUrl || this.posterSrc;
     }
 
     openPoster() {
@@ -430,6 +426,7 @@ export default class FilmCardComponent extends mixins(StoreMixin, QueryMixin) {
 
 .film-poster-frame
     width: min(100%, 340px, calc(66.67vh - 8.67rem))
+    aspect-ratio: 2 / 3
     border-radius: 8px
     transform-origin: center
 
@@ -448,7 +445,10 @@ export default class FilmCardComponent extends mixins(StoreMixin, QueryMixin) {
     img
         display: block
         width: 100%
-        height: auto
+        height: 100%
+        aspect-ratio: 2 / 3
+        object-fit: cover
+        object-position: top
         border-radius: inherit
 
 .film-poster-enter-active, .film-poster-leave-active

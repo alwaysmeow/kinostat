@@ -1,6 +1,7 @@
 <template>
     <div class="persons-list">
         <toolbar v-model="toolbarSettings" :sort-types="sortTypes"></toolbar>
+        <div class="persons-count" aria-live="polite">{{ personCount }} {{ personCount === 1 ? "person" : "people" }}</div>
         <div class="person-items">
             <person-item
                 v-for="person in searchFilteredPersons"
@@ -114,6 +115,10 @@ export default class DirectorsListComponent extends mixins(StoreMixin) {
 
         return this.sortedPersons;
     }
+
+    get personCount(): number {
+        return this.searchFilteredPersons.length;
+    }
 }
 </script>
 
@@ -122,6 +127,10 @@ export default class DirectorsListComponent extends mixins(StoreMixin) {
     display: flex
     flex-direction: column
     gap: 1rem
+
+.persons-count
+    color: var(--secondary-text-color)
+    font-size: 0.9rem
 
 .person-items
     display: grid
