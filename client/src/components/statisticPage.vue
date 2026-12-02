@@ -8,19 +8,12 @@
         ></tabs-menu>
     </Teleport>
     <div v-if="isTab(TabIndex.People)" class="people-subtabs">
-        <div class="people-subtabs-options" role="tablist" aria-label="People category">
-            <button
-                v-for="profession in peopleProfessions"
-                :key="profession.id"
-                type="button"
-                role="tab"
-                :aria-selected="selectedPeopleRole === profession.role"
-                :class="['people-subtab', { active: selectedPeopleRole === profession.role }]"
-                @click="selectPeopleRole(profession.role)"
-            >
-                {{ profession.title }}
-            </button>
-        </div>
+        <option-picker
+            :model-value="selectedPeopleRole"
+            :options="peopleProfessions.map(({ title, role }) => ({ label: title, value: role }))"
+            aria-label="People category"
+            @update:model-value="selectPeopleRole($event as PersonRole)"
+        />
     </div>
     <div :class="['page-body', { 'with-info-tab': infoTabStatus !== InfoTabStatus.None }]">
         <div class="tab-content">
@@ -54,6 +47,7 @@
                             <filter-tab
                                 :tab-index="selectedTabIndex"
                                 :people-role="selectedPeopleRole"
+                                @roles-selected="loadAdditionalRoles"
                                 v-if="isInfoTab(InfoTabStatus.Filter)"
                             />
                             <person-card
@@ -178,6 +172,10 @@ export default class StatisticPageComponent extends mixins(
         await this.getPersonList(role);
     }
 
+    async loadAdditionalRoles(roles: PersonRole[]) {
+        await Promise.all(roles.map((role) => this.loadPeopleRole(role)));
+    }
+
     async selectPeopleRole(role: PersonRole) {
         this.selectedPeopleRole = role;
         await this.loadPeopleRole(role);
@@ -255,42 +253,6 @@ export default class StatisticPageComponent extends mixins(
     display: flex
     justify-content: center
     padding: 1.15rem 1rem 0.25rem
-
-.people-subtabs-options
-    display: inline-flex
-    align-items: center
-    gap: 0.35rem
-    max-width: 100%
-    overflow-x: auto
-    padding: 0.15rem 0.15rem 0.35rem
-    scrollbar-width: thin
-
-.people-subtab
-    appearance: none
-    flex: 0 0 auto
-    padding: 0.48rem 0.8rem
-    border: 1px solid transparent
-    border-radius: 0.65rem
-    background: transparent
-    color: var(--secondary-text-color)
-    font: inherit
-    font-size: 0.86rem
-    font-weight: 600
-    cursor: pointer
-    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease
-
-    &:hover:not(.active)
-        color: var(--main-text-color)
-        background: var(--neutral-shade-one)
-
-    &:focus-visible
-        outline: 2px solid var(--kinopoisk-color)
-        outline-offset: 2px
-
-    &.active
-        color: var(--main-text-color)
-        background: var(--neutral-shade-one)
-        border-color: var(--neutral-shade-two)
 
 .info-tab
     position: sticky

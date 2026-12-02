@@ -32,6 +32,7 @@ export interface Person {
     name: string,
     id: number,
     films: number[],
+    gender?: number | null,
     [key: string]: any,
 }
 
@@ -92,4 +93,6 @@ export interface iFilters {
     filmYearRange: number[],
     personVoteRanges: Record<PersonRole, number[]>,
     personFilmCountRanges: Record<PersonRole, number[]>,
+    personAdditionalRoles: Record<PersonRole, PersonRole[]>,
+    personGender: Record<PersonRole, number | null>,
 }

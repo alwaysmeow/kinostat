@@ -21,4 +21,10 @@ export const startupFilters = (): iFilters => ({
         cinematographer: [1, DEFAULT_MAX_DIRECTOR_FILMS],
         composer: [1, DEFAULT_MAX_DIRECTOR_FILMS],
     },
+    personAdditionalRoles: {
+        actor: [], director: [], writer: [], cinematographer: [], composer: [],
+    },
+    personGender: {
+        actor: null, director: null, writer: null, cinematographer: null, composer: null,
+    },
 });

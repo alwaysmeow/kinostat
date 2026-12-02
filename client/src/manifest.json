@@ -3,6 +3,7 @@
     "votes-list": "votesList",
     "statistic-page": "statisticPage",
     "tabs-menu": "tabsMenu",
+    "option-picker": "optionPicker",
     "person-list": "personList",
     "person-item": "personItem",
     "toolbar": "toolbar",

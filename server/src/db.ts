@@ -78,6 +78,10 @@ export function createDatabase(filename = config.databasePath): AppDatabase {
     position INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (film_id, person_id, role)
   )`);
+  const peopleColumns = db.prepare("PRAGMA table_info(people)").all() as Array<{ name: string }>;
+  if (!peopleColumns.some((column) => column.name === "gender")) {
+    db.exec("ALTER TABLE people ADD COLUMN gender INTEGER");
+  }
   migrateFilmPeopleSchema(db);
   migrateLegacyFilmPeople(db);
   applyStoredRatingDateOverrides(db);

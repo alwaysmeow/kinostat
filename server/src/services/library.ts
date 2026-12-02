@@ -92,7 +92,7 @@ export class LibraryService {
     const films = this.votes(userId);
     const people = new Map<number, PersonSummary & { films: number[]; values: number[] }>();
     const filmPeopleRows = this.db.prepare(`SELECT fp.film_id AS filmId,
-        p.id, p.name, p.original_name AS originalName,
+        p.id, p.name, p.original_name AS originalName, p.gender,
         p.profile_path AS profilePath, fp.role_details AS roleDetails
       FROM film_people fp JOIN people p ON p.id = fp.person_id
       WHERE fp.role = ? AND fp.film_id IN (SELECT film_id FROM ratings WHERE user_id = ?)
@@ -141,7 +141,7 @@ export class LibraryService {
   }
 
   getPerson(userId: string, id: number, role: PersonRole) {
-    const credits = this.db.prepare(`SELECT p.id, p.name, p.original_name AS originalName,
+      const credits = this.db.prepare(`SELECT p.id, p.name, p.original_name AS originalName, p.gender,
         p.profile_path AS profilePath, fp.role_details AS roleDetails,
         fp.film_id AS filmId, r.value
       FROM film_people fp

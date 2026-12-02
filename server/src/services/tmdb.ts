@@ -33,6 +33,7 @@ interface MovieDetails {
       original_name?: string;
       character?: string;
       profile_path?: string | null;
+      gender?: number;
       roles?: Array<{ character?: string; episode_count?: number }>;
     }>;
     crew?: Array<{
@@ -40,6 +41,7 @@ interface MovieDetails {
       name: string;
       original_name?: string;
       profile_path?: string | null;
+      gender?: number;
       jobs?: Array<{ job?: string; episode_count?: number }>;
     }>;
   };
@@ -50,9 +52,10 @@ interface MovieDetails {
       original_name?: string;
       character?: string;
       profile_path?: string | null;
+      gender?: number;
       roles?: Array<{ character?: string; episode_count?: number }>;
     }>;
-    crew?: Array<{ id: number; name: string; original_name?: string; job?: string; profile_path?: string | null }>;
+    crew?: Array<{ id: number; name: string; original_name?: string; job?: string; profile_path?: string | null; gender?: number }>;
   };
   images?: {
     posters?: TmdbImage[];
@@ -120,6 +123,7 @@ export class TmdbClient {
         ? person.roles?.map((role) => role.character).filter(Boolean).join(" / ")
         : person.character,
       profilePath: person.profile_path ? `${imageBaseUrl}/h632${person.profile_path}` : null,
+      gender: person.gender,
     }));
     const crew = mediaType === "tv"
       ? (movie.aggregate_credits?.crew ?? []).flatMap((person) =>
@@ -141,6 +145,7 @@ export class TmdbClient {
         role,
         roleDetails: job,
         profilePath: person.profile_path ? `${imageBaseUrl}/h632${person.profile_path}` : null,
+        gender: person.gender,
       });
     }
     const people = [...castPeople, ...crewPeople];

@@ -4,6 +4,7 @@ export interface PersonSummary {
   originalName?: string;
   roleDetails?: string;
   profilePath?: string | null;
+  gender?: number | null;
 }
 
 export const PERSON_ROLES = ["actor", "director", "writer", "cinematographer", "composer"] as const;

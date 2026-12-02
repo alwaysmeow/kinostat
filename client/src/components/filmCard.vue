@@ -41,15 +41,14 @@
                 </div>
             </div>
         </div>
-        <a
+        <button
+            type="button"
             class="external-film-link"
-            :href="film.letterboxdUri"
-            target="_blank"
-            rel="noopener noreferrer"
+            @click="openExternalLink(film.letterboxdUri)"
         >
             <v-icon icon="$link" />
             <span>View on Letterboxd</span>
-        </a>
+        </button>
         <Teleport to=".info-tab-viewport">
             <Transition name="film-poster" @enter="animatePosterEnter" @leave="animatePosterLeave">
                 <div v-if="posterExpanded" class="film-poster-overlay" role="dialog" aria-modal="true" :aria-label="`Poster for ${film.title}`" @click.self="closePoster">
@@ -217,6 +216,10 @@ export default class FilmCardComponent extends mixins(StoreMixin, QueryMixin) {
         this.setInfoTab(role as unknown as InfoTabStatus, personId);
     }
 
+    openExternalLink(url?: string) {
+        if (url) window.open(url, "_blank", "noopener,noreferrer");
+    }
+
     onYearClick() {
         const year = Number(this.film.year);
         if (!Number.isFinite(year)) return;
@@ -247,6 +250,8 @@ export default class FilmCardComponent extends mixins(StoreMixin, QueryMixin) {
     flex-direction: column
     gap: 1.25rem
     padding: 1.5rem
+    min-height: 100%
+    box-sizing: border-box
 
     .film-card-header
         padding-right: 2rem
@@ -472,8 +477,20 @@ export default class FilmCardComponent extends mixins(StoreMixin, QueryMixin) {
     color: var(--main-text-color)
     font-size: 0.9rem
     font-weight: bold
+    margin-top: auto
+    text-decoration: none
+    transition: background-color 150ms ease
+    border: 0
+    font: inherit
+    font-weight: bold
+    cursor: pointer
 
     &:hover
-        color: var(--kinopoisk-color)
+        background: #666
+        color: var(--main-text-color)
+
+    &:focus-visible
+        outline: 2px solid var(--neutral-shade-two)
+        outline-offset: 2px
 
 </style>

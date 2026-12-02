@@ -58,6 +58,8 @@ const useFilters = defineStore("filters", {
             for (const role of PERSON_ROLES) {
                 target.personVoteRanges[role] = [...source.personVoteRanges[role]];
                 target.personFilmCountRanges[role] = [...source.personFilmCountRanges[role]];
+                target.personAdditionalRoles[role] = [...source.personAdditionalRoles[role]];
+                target.personGender[role] = source.personGender[role];
             }
         },
     },

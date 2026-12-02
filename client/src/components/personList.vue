@@ -69,7 +69,16 @@ export default class DirectorsListComponent extends mixins(StoreMixin) {
     get filteredPersons(): Person[] {
         const filmCountRange = this.filters.personFilmCountRanges[this.$props.list];
         const voteRange = this.filters.personVoteRanges[this.$props.list];
+        const additionalRoles = this.filters.personAdditionalRoles[this.$props.list];
+        const gender = this.filters.personGender[this.$props.list];
+        const roleIds = additionalRoles.map((role) =>
+            new Set(this.getPeopleByRole(role).map((person) => person.id))
+        );
         return this.persons.filter((person) =>
+            roleIds.every((ids) => ids.has(person.id)) &&
+            (gender === null || (gender === 0
+                ? person.gender === 0 || person.gender === null || person.gender === undefined
+                : person.gender === gender)) &&
             person.films.length >= filmCountRange[0] &&
             person.films.length <= filmCountRange[1] &&
             person.averageVote >= voteRange[0] &&

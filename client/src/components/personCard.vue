@@ -29,15 +29,14 @@
             <film-contribution-item v-for="id in person.films" :id="id" :key="id" />
         </div>
         <div v-else class="person-card-loading">Loading filmography...</div>
-        <a
+        <button
+            type="button"
             class="external-person-link"
-            :href="`https://www.themoviedb.org/person/${selectedObjectId}`"
-            target="_blank"
-            rel="noopener noreferrer"
+            @click="openTmdbProfile"
         >
             <v-icon icon="$link" />
             <span>View on TMDB</span>
-        </a>
+        </button>
     </div>
 </template>
 
@@ -101,6 +100,12 @@ export default class PersonCardComponent extends mixins(StoreMixin, QueryMixin) 
         this.setInfoTab(role as unknown as InfoTabStatus, this.selectedObjectId);
     }
 
+    openTmdbProfile() {
+        if (this.selectedObjectId) {
+            window.open(`https://www.themoviedb.org/person/${this.selectedObjectId}`, "_blank", "noopener,noreferrer");
+        }
+    }
+
     async loadPerson(id: number | null) {
         if (!id || !this.userId) return;
         const role = this.infoTabStatus as PersonRole;
@@ -159,7 +164,8 @@ export default class PersonCardComponent extends mixins(StoreMixin, QueryMixin) 
     flex-direction: column
     gap: 1.25rem
     padding: 1.5rem
-    min-height: 0
+    height: 100%
+    box-sizing: border-box
 
 .person-card-header
     padding-right: 3rem
@@ -237,9 +243,21 @@ export default class PersonCardComponent extends mixins(StoreMixin, QueryMixin) 
     color: var(--main-text-color)
     font-size: 0.9rem
     font-weight: bold
+    margin-top: auto
+    text-decoration: none
+    transition: background-color 150ms ease
+    border: 0
+    font: inherit
+    font-weight: bold
+    cursor: pointer
 
     &:hover
-        color: var(--kinopoisk-color)
+        background: #666
+        color: var(--main-text-color)
+
+    &:focus-visible
+        outline: 2px solid var(--neutral-shade-two)
+        outline-offset: 2px
 
 .person-contribution-heading
     display: flex
@@ -254,9 +272,4 @@ export default class PersonCardComponent extends mixins(StoreMixin, QueryMixin) 
     display: flex
     flex-direction: column
     gap: 0.5rem
-
-    .contribution-item
-        padding: 0.7rem 0.85rem
-        border-radius: 0.75rem
-        background: var(--neutral-shade-two)
 </style>

@@ -1,6 +1,6 @@
 <template>
     <div class="filter-tab">
-        <h2>Filters</h2>
+        <h2 class="filter-panel-title">Filters</h2>
 
         <div v-if="isTab(TabIndex.Votes)" class="filter-tab-content">
             <div class="filter-vote-value-picker">
@@ -51,27 +51,42 @@
                 label="Rated films"
                 :max="maxPersonFilms"
             ></filter-slider>
+
+            <div class="filter-additional-roles">
+                <h3>Also known as</h3>
+                <label v-for="role in availableRoles" :key="role.value">
+                    <span>{{ role.label }}</span>
+                    <input
+                        v-model="filterParams.personAdditionalRoles[$props.peopleRole]"
+                        type="checkbox"
+                        :value="role.value"
+                    />
+                    <span class="role-switch" aria-hidden="true"></span>
+                </label>
+            </div>
+
+            <div class="filter-gender">
+                <h3>Gender</h3>
+                <option-picker
+                    v-model="filterParams.personGender[$props.peopleRole]"
+                    :options="genderOptions"
+                    aria-label="Gender"
+                    fill
+                />
+            </div>
         </div>
 
         <div class="filter-buttons-block">
             <v-btn
-                class="filter-button"
+                class="filter-button filter-button-primary"
                 elevation="0"
                 @click="handleApplyFilters"
                 >Apply</v-btn
             >
-            <v-btn
-                class="filter-button"
-                elevation="0"
-                @click="handleRollbackFilters"
-                >Undo changes</v-btn
-            >
-            <v-btn
-                class="filter-button"
-                elevation="0"
-                @click="handleResetFilters"
-                >Reset</v-btn
-            >
+            <div class="filter-secondary-buttons">
+                <v-btn class="filter-button" elevation="0" @click="handleRollbackFilters">Undo changes</v-btn>
+                <v-btn class="filter-button" elevation="0" @click="handleResetFilters">Reset</v-btn>
+            </div>
         </div>
     </div>
 </template>
@@ -79,7 +94,7 @@
 <script lang="ts">
 import { mixins, Options } from "vue-class-component";
 import StoreMixin from "../mixins/store.mixin";
-import { TabIndex, type PersonRole, type iFilters } from "../common/types";
+import { TabIndex, PERSON_ROLES, type PersonRole, type iFilters } from "../common/types";
 import {
     startupFilters,
     CURRENT_YEAR,
@@ -106,6 +121,21 @@ export default class FilterTabComponent extends mixins(StoreMixin) {
     filterParams: iFilters = startupFilters();
 
     TabIndex = TabIndex;
+    genderOptions = [
+        { label: "All", value: null },
+        { label: "Women", value: 1 },
+        { label: "Men", value: 2 },
+        { label: "Other", value: 0 },
+    ];
+
+    get availableRoles() {
+        const labels: Record<PersonRole, string> = {
+            actor: "Actor", director: "Director", writer: "Writer",
+            cinematographer: "Cinematographer", composer: "Composer",
+        };
+        return PERSON_ROLES.filter((role) => role !== this.$props.peopleRole)
+            .map((value) => ({ value, label: labels[value] }));
+    }
 
     get maxPersonFilms(): number {
         return this.getMaxPersonFilms(this.$props.peopleRole);
@@ -150,6 +180,7 @@ export default class FilterTabComponent extends mixins(StoreMixin) {
 
     handleApplyFilters() {
         this.setFilters(this.filterParams);
+        this.$emit("roles-selected", this.filterParams.personAdditionalRoles[this.$props.peopleRole]);
     }
 
     handleRollbackFilters() {
@@ -173,16 +204,27 @@ export default class FilterTabComponent extends mixins(StoreMixin) {
     display: flex
     flex-direction: column
     padding: 1.5rem
-    gap: 1.5rem
+    gap: 1.75rem
 
-    h2
+    .filter-panel-title
         margin: 0
         padding-right: 3rem
+        font-size: 1.4rem
+        line-height: 1.3
+        letter-spacing: -0.02em
 
     .filter-tab-content
         display: flex
         flex-direction: column
-        gap: 1.5rem
+        gap: 1.75rem
+
+        h3
+            margin: 0
+            color: var(--secondary-text-color)
+            font-size: 0.8rem
+            font-weight: 700
+            line-height: 1.4
+            letter-spacing: 0.02em
 
     .filter-vote-value-picker
         display: flex
@@ -217,16 +259,90 @@ export default class FilterTabComponent extends mixins(StoreMixin) {
                     border-color: var(--value-color)
                     background-color: transparent
 
+    .filter-additional-roles
+        display: flex
+        flex-direction: column
+        gap: 0.35rem
+
+        h3
+            margin-bottom: 0.3rem
+
+        label
+            display: flex
+            align-items: center
+            justify-content: space-between
+            min-height: 2.5rem
+            padding: 0
+            cursor: pointer
+
+            &:hover
+                color: var(--kinopoisk-color)
+
+            input
+                position: absolute
+                width: 1px
+                height: 1px
+                opacity: 0
+
+                &:checked + .role-switch
+                    background: var(--kinopoisk-color)
+
+                    &::after
+                        transform: translateX(1.15rem)
+
+                &:focus-visible + .role-switch
+                    outline: 2px solid var(--kinopoisk-color)
+                    outline-offset: 3px
+
+            .role-switch
+                position: relative
+                flex: 0 0 auto
+                width: 2.6rem
+                height: 1.45rem
+                border-radius: 1rem
+                background: var(--neutral-shade-two)
+                transition: background 0.2s ease
+
+                &::after
+                    content: ""
+                    position: absolute
+                    top: 0.2rem
+                    left: 0.2rem
+                    width: 1.05rem
+                    height: 1.05rem
+                    border-radius: 50%
+                    background: white
+                    box-shadow: 0 1px 3px #0003
+                    transition: transform 0.2s ease
+
+    .filter-gender
+        display: flex
+        flex-direction: column
+        gap: 0.6rem
+
     .filter-buttons-block
         display: flex
         flex-direction: column
-        gap: 0.75rem
+        gap: 0.6rem
+        padding-top: 0.3rem
+
+        .filter-secondary-buttons
+            display: grid
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
+            gap: 0.6rem
 
         .filter-button
-            min-height: 48px
+            min-width: 0
+            min-height: 44px
             background-color: var(--neutral-shade-two) !important
-            border-radius: 1em
-            font-weight: bold
+            border-radius: 0.7rem
+            font-weight: 600
+            letter-spacing: 0
+            text-transform: none
+
+            &.filter-button-primary
+                background-color: var(--kinopoisk-color) !important
+                color: white !important
 
             &:hover
                 filter: brightness(1.12)

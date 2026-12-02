@@ -96,15 +96,3 @@ export default class VoteItemComponent extends mixins(StoreMixin) {
     }
 }
 </script>
-
-<style lang="sass">
-.filter-label
-    display: flex
-    justify-content: space-between
-    margin: 0 8px
-    font-weight: bold
-    font-size: small
-
-    .filter-label-name
-        color: var(--secondary-text-color)
-</style>
