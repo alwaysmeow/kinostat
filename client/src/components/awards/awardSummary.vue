@@ -63,6 +63,7 @@ import { computed, ref, watch } from "vue";
 type Award = { id: string; organization: string; status: "win" | "award" | "nomination"; category: string; year: number; context: string | null };
 
 const props = defineProps<{ type: "film" | "person"; id: number | null; userId?: string | number }>();
+const emit = defineEmits<{ settled: [id: number] }>();
 const awards = ref<Award[]>([]);
 const careerCounts = ref<Record<string, { win: number; nomination: number }>>({});
 const selectedKey = ref<string | null>(null);
@@ -104,9 +105,13 @@ watch(() => [props.type, props.id, props.userId] as const, async (_value, _oldVa
     awards.value = [];
     careerCounts.value = {};
     selectedKey.value = null;
-    if (!props.id || (props.type === "person" && !props.userId)) return;
+    if (!props.id) return;
+    if (props.type === "person" && !props.userId) { emit("settled", props.id); return; }
+    const requestedId = props.id;
     const controller = new AbortController();
-    onCleanup(() => controller.abort());
+    let active = true;
+    const timeout = window.setTimeout(() => controller.abort(), 10000);
+    onCleanup(() => { active = false; controller.abort(); window.clearTimeout(timeout); });
     try {
         const userQuery = props.type === "person" ? `&user_id=${encodeURIComponent(String(props.userId))}` : "";
         const response = await fetch(`/api/awards?type=${props.type}&id=${props.id}${userQuery}`, { signal: controller.signal });
@@ -118,6 +123,9 @@ watch(() => [props.type, props.id, props.userId] as const, async (_value, _oldVa
         }
     } catch (error) {
         if (!controller.signal.aborted) console.error("Could not load awards", error);
+    } finally {
+        window.clearTimeout(timeout);
+        if (active) emit("settled", requestedId);
     }
 }, { immediate: true });
 </script>

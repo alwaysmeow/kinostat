@@ -1,5 +1,7 @@
 <template>
     <div class="person-card">
+        <div v-if="!cardReady" class="card-spinner" role="status" aria-label="Loading person"><v-progress-circular indeterminate /></div>
+        <div v-show="cardReady" class="card-content">
         <header class="person-card-header">
             <h3>{{ person?.name ?? fallbackPerson?.name ?? "Loading..." }}</h3>
             <div v-if="averageVote" class="person-card-average">
@@ -21,7 +23,7 @@
         <div v-else class="person-card-photo person-card-photo-placeholder" aria-hidden="true">
             <v-icon icon="$account" />
         </div>
-        <award-summary type="person" :id="selectedObjectId" :user-id="userId" />
+        <award-summary type="person" :id="selectedObjectId" :user-id="userId" @settled="onAwardsSettled" />
         <div v-if="person" class="person-contribution-heading">
             <span>Rated films</span>
             <span>{{ person.films.length }}</span>
@@ -38,6 +40,7 @@
             <v-icon icon="$link" />
             <span>View on TMDB</span>
         </button>
+        </div>
     </div>
 </template>
 
@@ -54,6 +57,23 @@ import { InfoTabStatus, PERSON_ROLES, type PersonRole } from "../../common/types
     },
 })
 export default class PersonCardComponent extends mixins(StoreMixin, QueryMixin) {
+    detailsReady = false;
+    awardsReady = false;
+    loadingDeadline: number | null = null;
+    startLoadingDeadline() {
+        if (this.loadingDeadline !== null) window.clearTimeout(this.loadingDeadline);
+        const id = this.selectedObjectId;
+        this.loadingDeadline = window.setTimeout(() => {
+            if (id === this.selectedObjectId) {
+                this.detailsReady = true;
+                this.awardsReady = true;
+            }
+        }, 12000);
+    }
+    get cardReady() { return this.detailsReady && this.awardsReady; }
+    onAwardsSettled(id: number) {
+        if (id === this.selectedObjectId) this.awardsReady = true;
+    }
     availableRoles: PersonRole[] = [];
     roleLabels: Record<PersonRole, string> = {
         actor: "Actor",
@@ -67,6 +87,10 @@ export default class PersonCardComponent extends mixins(StoreMixin, QueryMixin) 
         this.loadCard(this.selectedObjectId);
     }
 
+    beforeUnmount() {
+        if (this.loadingDeadline !== null) window.clearTimeout(this.loadingDeadline);
+    }
+
     get currentRole(): PersonRole {
         return this.infoTabStatus as PersonRole;
     }
@@ -76,12 +100,15 @@ export default class PersonCardComponent extends mixins(StoreMixin, QueryMixin) 
     }
 
     loadCard(id: number | null) {
+        this.awardsReady = false;
+        this.startLoadingDeadline();
         void this.loadPerson(id);
         void this.loadRoles(id);
     }
 
     loadRole() {
         if (PERSON_ROLES.includes(this.infoTabStatus as PersonRole)) {
+            this.startLoadingDeadline();
             void this.loadPerson(this.selectedObjectId);
         }
     }
@@ -108,15 +135,22 @@ export default class PersonCardComponent extends mixins(StoreMixin, QueryMixin) 
     }
 
     async loadPerson(id: number | null) {
-        if (!id || !this.userId) return;
+        this.detailsReady = false;
+        if (!id || !this.userId) { this.detailsReady = true; return; }
         const role = this.infoTabStatus as PersonRole;
         const cached = this.getPersonByRole(role, id);
-        if (cached?.films?.length) return;
-        const person = await this.getPersonQuery(id, this.userId, role);
-        if (!person) return;
-        const { filmography, img, ...rest } = person;
-        const normalized = { ...rest, photo: img?.photo?.x2 || img?.photo?.x1 };
-        this.addPerson(role, normalized);
+        if (cached?.films?.length) { this.detailsReady = true; return; }
+        try {
+            const person = await this.getPersonQuery(id, this.userId, role);
+            if (person && id === this.selectedObjectId && role === this.infoTabStatus) {
+                const { filmography, img, ...rest } = person;
+                this.addPerson(role, { ...rest, photo: img?.photo?.x2 || img?.photo?.x1 });
+            }
+        } catch (error) {
+            console.error(error);
+        } finally {
+            if (id === this.selectedObjectId && role === this.infoTabStatus) this.detailsReady = true;
+        }
     }
 
     get person() {
@@ -167,6 +201,13 @@ export default class PersonCardComponent extends mixins(StoreMixin, QueryMixin) 
     padding: 1.5rem
     height: 100%
     box-sizing: border-box
+    .card-content
+        display: contents
+    .card-spinner
+        flex: 1
+        display: flex
+        align-items: center
+        justify-content: center
 
 .person-card-header
     padding-right: 3rem

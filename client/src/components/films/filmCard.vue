@@ -1,5 +1,7 @@
 <template>
     <div class="film-card">
+        <div v-if="!cardReady" class="card-spinner" role="status" aria-label="Loading film"><v-progress-circular indeterminate /></div>
+        <div v-show="cardReady" class="card-content">
         <header class="film-card-header">
             <h3>{{ film.title }}</h3>
             <div class="film-card-meta">
@@ -41,7 +43,7 @@
                 </div>
             </div>
         </div>
-        <award-summary type="film" :id="selectedObjectId" />
+        <award-summary type="film" :id="selectedObjectId" @settled="onAwardsSettled" />
         <button
             type="button"
             class="external-film-link"
@@ -69,6 +71,7 @@
                 </div>
             </Transition>
         </Teleport>
+        </div>
     </div>
 </template>
 
@@ -82,6 +85,8 @@ import { InfoTabStatus, type FilmPersonSummary, type PersonRole } from "../../co
     watch: {
         selectedObjectId() {
             this.closePoster();
+            this.awardsReady = false;
+            this.startLoadingDeadline();
             void this.loadFilm(this.selectedObjectId);
         },
     },
@@ -91,8 +96,29 @@ export default class FilmCardComponent extends mixins(StoreMixin, QueryMixin) {
     thumbnailHidden = false;
     posterTiltX = 0;
     posterTiltY = 0;
+    detailsReady = false;
+    awardsReady = false;
+    loadingDeadline: number | null = null;
+
+    startLoadingDeadline() {
+        if (this.loadingDeadline !== null) window.clearTimeout(this.loadingDeadline);
+        const id = this.selectedObjectId;
+        this.loadingDeadline = window.setTimeout(() => {
+            if (id === this.selectedObjectId) {
+                this.detailsReady = true;
+                this.awardsReady = true;
+            }
+        }, 12000);
+    }
+
+    get cardReady() { return this.detailsReady && this.awardsReady; }
+
+    onAwardsSettled(id: number) {
+        if (id === this.selectedObjectId) this.awardsReady = true;
+    }
 
     created() {
+        this.startLoadingDeadline();
         void this.loadFilm(this.selectedObjectId);
     }
 
@@ -101,15 +127,18 @@ export default class FilmCardComponent extends mixins(StoreMixin, QueryMixin) {
     }
 
     beforeUnmount() {
+        if (this.loadingDeadline !== null) window.clearTimeout(this.loadingDeadline);
         window.removeEventListener("keydown", this.onPosterKeydown);
     }
 
     async loadFilm(id: number | null) {
+        this.detailsReady = false;
         if (!id) return;
         const cached = this.getFilm(id);
-        if (cached?.detailsLoaded) return;
+        if (cached?.detailsLoaded) { this.detailsReady = true; return; }
         const film = await this.getFilmQuery(id);
         if (film) this.addFilm(film);
+        if (id === this.selectedObjectId) this.detailsReady = true;
     }
 
     get film() {
@@ -249,6 +278,13 @@ export default class FilmCardComponent extends mixins(StoreMixin, QueryMixin) {
     padding: 1.5rem
     min-height: 100%
     box-sizing: border-box
+    .card-content
+        display: contents
+    .card-spinner
+        flex: 1
+        display: flex
+        align-items: center
+        justify-content: center
 
     .film-card-header
         padding-right: 2rem
