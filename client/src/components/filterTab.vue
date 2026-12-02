@@ -73,6 +73,15 @@
                     aria-label="Gender"
                     fill
                 />
+                <button
+                    class="filter-gender-hint"
+                    type="button"
+                    :aria-pressed="$props.showUnknownGender"
+                    @click="$emit('update:show-unknown-gender', !$props.showUnknownGender)"
+                >
+                    <v-icon :icon="informationIcon" size="16" aria-hidden="true" />
+                    <span>Gender unspecified for {{ unknownGenderCount }} {{ unknownGenderCount === 1 ? 'person' : 'people' }}</span>
+                </button>
             </div>
         </div>
 
@@ -93,6 +102,7 @@
 
 <script lang="ts">
 import { mixins, Options } from "vue-class-component";
+import { mdiInformationOutline } from "@mdi/js";
 import StoreMixin from "../mixins/store.mixin";
 import { TabIndex, PERSON_ROLES, type PersonRole, type iFilters } from "../common/types";
 import {
@@ -104,12 +114,14 @@ import {
 type PropsType = {
     tabIndex: TabIndex;
     peopleRole: PersonRole;
+    showUnknownGender: boolean;
 };
 
 @Options({
     props: {
         tabIndex: { type: Number, required: true },
         peopleRole: { type: String, required: true },
+        showUnknownGender: Boolean,
     },
 })
 export default class FilterTabComponent extends mixins(StoreMixin) {
@@ -121,12 +133,18 @@ export default class FilterTabComponent extends mixins(StoreMixin) {
     filterParams: iFilters = startupFilters();
 
     TabIndex = TabIndex;
+    informationIcon = mdiInformationOutline;
     genderOptions = [
         { label: "All", value: null },
         { label: "Women", value: 1 },
         { label: "Men", value: 2 },
-        { label: "Other", value: 0 },
+        { label: "Non-binary", value: 3 },
     ];
+
+    get unknownGenderCount() {
+        return this.getPeopleByRole(this.$props.peopleRole)
+            .filter((person) => (person.gender ?? 0) === 0).length;
+    }
 
     get availableRoles() {
         const labels: Record<PersonRole, string> = {
@@ -179,6 +197,7 @@ export default class FilterTabComponent extends mixins(StoreMixin) {
     }
 
     handleApplyFilters() {
+        this.$emit("update:show-unknown-gender", false);
         this.setFilters(this.filterParams);
         this.$emit("roles-selected", this.filterParams.personAdditionalRoles[this.$props.peopleRole]);
     }
@@ -188,6 +207,7 @@ export default class FilterTabComponent extends mixins(StoreMixin) {
     }
 
     handleResetFilters() {
+        this.$emit("update:show-unknown-gender", false);
         const defaultFilters = this.getDefaultFilters();
         defaultFilters.filmYearRange = [
             this.earliestFilmYear,
@@ -319,6 +339,20 @@ export default class FilterTabComponent extends mixins(StoreMixin) {
         display: flex
         flex-direction: column
         gap: 0.6rem
+
+    .filter-gender-hint
+        align-self: center
+        display: inline-flex
+        align-items: center
+        gap: 0.4rem
+        padding: 0
+        border: 0
+        background: transparent
+        color: var(--secondary-text-color)
+        font-size: 0.8rem
+
+        &:hover, &[aria-pressed="true"]
+            color: var(--kinopoisk-color)
 
     .filter-buttons-block
         display: flex

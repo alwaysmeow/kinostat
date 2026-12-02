@@ -20,3 +20,22 @@ export function replaceFilmPeople(db: AppDatabase, filmId: number, people: FilmP
   });
   replace();
 }
+
+export function updatePersonDetails(db: AppDatabase, person: {
+  id: number;
+  name?: string;
+  original_name?: string;
+  profile_path?: string | null;
+  gender?: number;
+}) {
+  const gender = Number.isInteger(person.gender) && person.gender! >= 0 ? person.gender : null;
+  db.prepare(`UPDATE people SET
+    name = COALESCE(?, name),
+    original_name = COALESCE(?, original_name),
+    profile_path = COALESCE(?, profile_path),
+    gender = COALESCE(?, gender),
+    person_details_fetched_at = CURRENT_TIMESTAMP
+    WHERE id = ?`).run(person.name ?? null, person.original_name ?? null,
+      person.profile_path ? `https://image.tmdb.org/t/p/h632${person.profile_path}` : null,
+      gender, person.id);
+}

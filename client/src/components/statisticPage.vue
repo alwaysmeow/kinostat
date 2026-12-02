@@ -18,7 +18,7 @@
     <div :class="['page-body', { 'with-info-tab': infoTabStatus !== InfoTabStatus.None }]">
         <div class="tab-content">
             <votes-list v-if="isTab(TabIndex.Votes)" />
-            <person-list :list="selectedPeopleRole" :key="selectedPeopleRole" v-if="isTab(TabIndex.People)" />
+            <person-list :list="selectedPeopleRole" :key="selectedPeopleRole" :show-unknown-gender="showUnknownGender" v-if="isTab(TabIndex.People)" />
             <countries-tab v-if="isTab(TabIndex.Countries)"/>
             <genres-tab v-if="isTab(TabIndex.Genres)"/>
             <years-tab v-if="isTab(TabIndex.Years)"/>
@@ -47,6 +47,8 @@
                             <filter-tab
                                 :tab-index="selectedTabIndex"
                                 :people-role="selectedPeopleRole"
+                                :show-unknown-gender="showUnknownGender"
+                                @update:show-unknown-gender="showUnknownGender = $event"
                                 @roles-selected="loadAdditionalRoles"
                                 v-if="isInfoTab(InfoTabStatus.Filter)"
                             />
@@ -93,6 +95,7 @@ export default class StatisticPageComponent extends mixins(
 
     selectedTabIndex: number = 0;
     selectedPeopleRole: PersonRole = "director";
+    showUnknownGender = false;
     tabsTitles: string[] = [
         "Ratings",
         "People",
@@ -177,6 +180,7 @@ export default class StatisticPageComponent extends mixins(
     }
 
     async selectPeopleRole(role: PersonRole) {
+        if (role !== this.selectedPeopleRole) this.showUnknownGender = false;
         this.selectedPeopleRole = role;
         await this.loadPeopleRole(role);
     }

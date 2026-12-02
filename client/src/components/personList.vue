@@ -21,11 +21,13 @@ import type { Person, PersonRole, SortType, iToolbar } from "../common/types";
 
 type PropsType = {
     list: PersonRole;
+    showUnknownGender: boolean;
 };
 
 @Options({
     props: {
         list: { type: String, required: true },
+        showUnknownGender: Boolean,
     },
 })
 export default class DirectorsListComponent extends mixins(StoreMixin) {
@@ -67,6 +69,9 @@ export default class DirectorsListComponent extends mixins(StoreMixin) {
     }
 
     get filteredPersons(): Person[] {
+        if (this.$props.showUnknownGender) {
+            return this.persons.filter((person) => (person.gender ?? 0) === 0);
+        }
         const filmCountRange = this.filters.personFilmCountRanges[this.$props.list];
         const voteRange = this.filters.personVoteRanges[this.$props.list];
         const additionalRoles = this.filters.personAdditionalRoles[this.$props.list];
@@ -76,9 +81,7 @@ export default class DirectorsListComponent extends mixins(StoreMixin) {
         );
         return this.persons.filter((person) =>
             roleIds.every((ids) => ids.has(person.id)) &&
-            (gender === null || (gender === 0
-                ? person.gender === 0 || person.gender === null || person.gender === undefined
-                : person.gender === gender)) &&
+            (gender === null || person.gender === gender) &&
             person.films.length >= filmCountRange[0] &&
             person.films.length <= filmCountRange[1] &&
             person.averageVote >= voteRange[0] &&
@@ -96,7 +99,7 @@ export default class DirectorsListComponent extends mixins(StoreMixin) {
 
     get searchFilteredPersons(): Person[] {
         const searchLine = this.toolbarSettings.searchLine;
-        if (searchLine) {
+        if (searchLine && !this.$props.showUnknownGender) {
             const filterFunction = (person: Person): boolean => {
                 const fullname: string = person.name.toLocaleLowerCase();
                 const names: string[] = fullname.split(/[ ,.:]+/);

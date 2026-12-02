@@ -69,6 +69,14 @@ interface TmdbImage {
   vote_count?: number;
 }
 
+export interface TmdbPersonDetails {
+  id: number;
+  name: string;
+  original_name?: string;
+  profile_path?: string | null;
+  gender?: number;
+}
+
 export interface TmdbFilm {
   tmdbId: number;
   mediaType: TmdbMediaType;
@@ -84,6 +92,10 @@ export class TmdbClient {
   constructor(private readonly apiKey = config.tmdbApiKey) {}
 
   get enabled() { return Boolean(this.apiKey); }
+
+  async getPerson(id: number): Promise<TmdbPersonDetails> {
+    return this.request<TmdbPersonDetails>(`/person/${id}`, { language: "en-US" });
+  }
 
   async findFilm(title: string, year: number): Promise<TmdbFilm | null> {
     if (!this.apiKey) return null;

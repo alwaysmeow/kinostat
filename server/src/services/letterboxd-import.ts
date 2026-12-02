@@ -7,7 +7,7 @@ import { TmdbClient } from "./tmdb.js";
 import { getLetterboxdPoster } from "./letterboxd-poster.js";
 import { getTmdbMappingOverride } from "./tmdb-overrides.js";
 import { applyStoredRatingDateOverrides } from "./rating-date-overrides.js";
-import { replaceFilmPeople } from "./film-people.js";
+import { replaceFilmPeople, updatePersonDetails } from "./film-people.js";
 
 interface CsvRow {
   Date?: string;
@@ -130,6 +130,23 @@ export async function importLetterboxd(db: AppDatabase, options: ImportOptions) 
         replaceFilmPeople(db, film.id, metadata.people);
       })();
       enriched++;
+    });
+    const unknownPeople = db.prepare(`SELECT DISTINCT p.id FROM people p
+      JOIN film_people fp ON fp.person_id = p.id
+      JOIN ratings r ON r.film_id = fp.film_id
+      WHERE r.user_id = ? AND p.gender IS NULL AND p.person_details_fetched_at IS NULL
+      ORDER BY p.id`).all(userId) as Array<{ id: number }>;
+    let clarified = 0;
+    await mapWithConcurrency(unknownPeople, 6, async ({ id }) => {
+      try {
+        updatePersonDetails(db, await tmdb.getPerson(id));
+      } catch (error) {
+        console.warn(`Could not clarify TMDB person ${id}: ${error instanceof Error ? error.message : error}`);
+      }
+      clarified++;
+      if (clarified % 25 === 0 || clarified === unknownPeople.length) {
+        options.onProgress?.(`Clarifying people: ${clarified}/${unknownPeople.length}`);
+      }
     });
   }
 

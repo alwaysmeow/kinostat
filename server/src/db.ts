@@ -82,6 +82,9 @@ export function createDatabase(filename = config.databasePath): AppDatabase {
   if (!peopleColumns.some((column) => column.name === "gender")) {
     db.exec("ALTER TABLE people ADD COLUMN gender INTEGER");
   }
+  if (!peopleColumns.some((column) => column.name === "person_details_fetched_at")) {
+    db.exec("ALTER TABLE people ADD COLUMN person_details_fetched_at TEXT");
+  }
   migrateFilmPeopleSchema(db);
   migrateLegacyFilmPeople(db);
   applyStoredRatingDateOverrides(db);
