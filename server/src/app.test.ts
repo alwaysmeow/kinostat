@@ -45,6 +45,18 @@ describe("Letterboxd-compatible API", () => {
     db = createDatabase(":memory:");
     await importLetterboxd(db, { source: directory, userId: "39950340", username: "alwaysmeow" });
 
+    const app = createApp(db);
+    const ratings = await request(app).get("/api/users/39950340/ratings").expect(200);
+    assert.deepEqual(ratings.body, [{
+      filmId: 1, title: "Interstellar", year: 2014, value: 9, effectiveDate: "2026-01-01",
+      posterBaseUrl: null, letterboxdUri: "https://boxd.it/4VZ8",
+    }]);
+    const details = await request(app).get("/api/films/1").expect(200);
+    assert.equal(details.body.title, "Interstellar");
+    assert.deepEqual(details.body.awards, { items: [], checkedAt: null, refreshDue: false, status: "unchecked" });
+    const refresh = await request(app).post("/api/films/1/awards/refresh").expect(200);
+    assert.deepEqual(refresh.body, details.body.awards);
+
     const response = await request(createApp(db)).get("/api/votes?user_id=39950340").expect(200);
     assert.equal(response.body.length, 1);
     assert.deepEqual(response.body[0], {

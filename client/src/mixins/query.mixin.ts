@@ -1,55 +1,10 @@
 import { Vue } from "vue-class-component";
 import type { Vote, Film, Person, PersonRole, FilmAttribute } from "../common/types";
 
-export enum QueryObjectType {
-    Film = "film",
-    Person = "person",
-    Series = "series",
-}
-
 export default class QueryMixin extends Vue {
-    async getObjectQuery<T>(
-        objectType: QueryObjectType | string,
-        id: number
-    ): Promise<T | null> {
-        const URL = `api/object?type=${objectType}&id=${id}`;
-
-        try {
-            const response = await fetch(URL);
-            if (!response.ok) {
-                throw new Error(
-                    `Request ${URL} execution failed: ${response.status}`
-                );
-            }
-            const data = await response.json();
-            if (data.type === "captcha") {
-                throw new Error(`Request ${URL} failed by timeout`);
-            }
-            switch (objectType) {
-                case QueryObjectType.Film:
-                    return data.film;
-                case QueryObjectType.Person:
-                    return data.person;
-                default:
-                    return data;
-            }
-        } catch (error) {
-            console.error(error);
-        }
-        return null;
-    }
-
-    getFilmQuery(id: number): Promise<Film | null> {
-        return this.getObjectQuery<Film>(QueryObjectType.Film, id);
-    }
-
-    async getFilmsQuery(userId: string | number): Promise<Film[]> {
-        const URL = `/api/films?user_id=${userId}`;
-        const response = await fetch(URL);
-        if (!response.ok) {
-            throw new Error(`Request ${URL} execution failed: ${response.status}`);
-        }
-        return response.json();
+    async getFilmQuery(id: number): Promise<Film | null> {
+        const response = await fetch(`/api/films/${id}`);
+        return response.ok ? response.json() : null;
     }
 
     async getPersonQuery(id: number, userId: string, role: PersonRole): Promise<Person | null> {
@@ -68,26 +23,10 @@ export default class QueryMixin extends Vue {
     }
 
     async getVotes(userId: string | number): Promise<Vote[]> {
-        const URL = `/api/votes?user_id=${userId}`;
-        const response: Vote[] = await fetch(URL).then((response) =>
-            response.json()
-        );
-
-        const votes: Vote[] = response.map((item) => {
-            const altMatch = item.alt.match(/^(.*)\s+\((\d{4})\)$/);
-            const title = altMatch?.[1] ?? item.alt;
-            const year = Number(altMatch?.[2]);
-            const [, type, id] = item.url.split("/");
-            return {
-                ...item,
-                filmId: Number(id),
-                year,
-                title,
-                type,
-            };
-        });
-
-        return votes;
+        const response = await fetch(`/api/users/${encodeURIComponent(userId)}/ratings`);
+        if (!response.ok) throw new Error("Could not load ratings");
+        const rows: Vote[] = await response.json();
+        return rows.map((vote, num) => ({ ...vote, num }));
     }
 
     async getActorsQuery(userId: string | number): Promise<Person[]> {

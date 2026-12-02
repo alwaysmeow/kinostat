@@ -27,6 +27,14 @@ export class LibraryService {
     `).all(userId) as VoteRow[];
   }
 
+  getRatings(userId: string) {
+    return this.votes(userId).map(row => ({
+      filmId: row.id, title: row.title, year: row.year, value: row.value,
+      effectiveDate: row.effective_date, posterBaseUrl: row.poster_base_url,
+      letterboxdUri: row.letterboxd_uri,
+    }));
+  }
+
   getVotes(userId: string) {
     return this.votes(userId).map((row, num) => ({
       num,

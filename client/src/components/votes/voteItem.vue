@@ -36,20 +36,11 @@ export default class VoteItemComponent extends mixins(StoreMixin) {
     }
 
     get posterSrc(): string {
-        const film = this.getFilm(this.$props.vote.filmId);
-        if (!film?.posterBaseUrl) return "";
-        if (film.posterBaseUrl.includes("image.tmdb.org/t/p/original")) {
-            return film.posterBaseUrl.replace("/original/", "/w185/");
-        }
-        return film.posterBaseUrl;
+        return this.$props.vote.posterBaseUrl?.replace("image.tmdb.org/t/p/original/", "image.tmdb.org/t/p/w185/") ?? "";
     }
 
     get voteDate(): string {
-        const rawDate = this.$props.vote.time?.split(" ")[0];
-        if (!rawDate) return "";
-        const [day, month, shortYear] = rawDate.split(".");
-        if (!day || !month || !shortYear) return rawDate;
-        return `${day}.${month}.20${shortYear}`;
+        return this.$props.vote.effectiveDate?.split("-").reverse().join(".") ?? "";
     }
 
     onClick() {

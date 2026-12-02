@@ -96,6 +96,21 @@ export class AwardDbService {
 
   constructor(private readonly db: AppDatabase, private readonly apiKey = config.awarddbApiKey) {}
 
+  filmSnapshot(id: number) {
+    const film = this.db.prepare("SELECT year, tmdb_id FROM films WHERE id = ?").get(id) as { year: number; tmdb_id: number | null } | undefined;
+    if (!film) return null;
+    const cache = this.db.prepare("SELECT fetched_at, awarddb_id FROM awarddb_entities WHERE entity_type = 'film' AND entity_id = ?")
+      .get(id) as { fetched_at: number; awarddb_id: string | null } | undefined;
+    const items = this.db.prepare(`SELECT award_id AS id, status, organization, category, year, context
+      FROM awarddb_awards WHERE entity_type = 'film' AND entity_id = ? ORDER BY year DESC, organization, category`).all(id);
+    const recent = film.year >= new Date().getUTCFullYear() - 1;
+    const refreshDue = Boolean(this.apiKey && film.tmdb_id && (!cache || (recent && Date.now() - cache.fetched_at >= 86400000)));
+    return {
+      items, checkedAt: cache?.fetched_at ?? null, refreshDue,
+      status: items.length ? "available" : !cache ? "unchecked" : cache.awarddb_id ? "empty" : "unmatched",
+    };
+  }
+
   async getAwards(type: EntityType, id: number, userId?: string): Promise<AwardsResult | null> {
     const result = await this.getRawAwards(type, id);
     if (!result || type !== "person" || !userId) return result;

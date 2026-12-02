@@ -1,8 +1,8 @@
 export interface Vote {
-    alt: string,
+    effectiveDate: string | null,
+    posterBaseUrl: string | null,
     title: string,
     year: number,
-    type: string,
     filmId: number,
     value: number,
     [key: string]: any,

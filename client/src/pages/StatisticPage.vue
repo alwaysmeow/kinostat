@@ -141,7 +141,7 @@ export default class StatisticPageComponent extends mixins(
         this.setUserId(this.$props.userId);
         const votes: Vote[] = await this.getVotes(this.$props.userId);
         this.setVotes(votes);
-        await this.loadFilms();
+        this.setFilms([]);
     }
 
     isTab(tab: TabIndex): boolean {
@@ -156,10 +156,6 @@ export default class StatisticPageComponent extends mixins(
         return this.infoTabStatus === status;
     }
 
-    async loadFilms() {
-        const films = await this.getFilmsQuery(this.$props.userId);
-        this.setFilms(films);
-    }
 
     async loadTab(tab: TabIndex) {
         if (this.loadedTabs.has(tab)) return;

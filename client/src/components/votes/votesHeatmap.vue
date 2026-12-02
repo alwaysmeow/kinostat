@@ -38,11 +38,8 @@ export default class VotesListComponent extends mixins(StoreMixin) {
     get activityData(): Activity[] {
         const data: Activity[] = [];
         this.votes.forEach((vote) => {
-            const [rawDateString] = vote.time.split(" ");
-            if (!rawDateString) return;
-            const [day, month, year] = rawDateString.split(".");
-            if (!day || !month || !year) return;
-            const date = new Date(`20${year}-${month}-${day}`); // won't work in 2100
+            if (!vote.effectiveDate) return;
+            const date = new Date(vote.effectiveDate + "T00:00:00");
             const datetime = date.getTime();
             if (Number.isNaN(datetime)) return;
 

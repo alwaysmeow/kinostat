@@ -75,6 +75,29 @@ export function createApp(db: AppDatabase) {
     }
   });
 
+  app.get("/api/users/:userId/ratings", (req, res) => res.json(library.getRatings(req.params.userId)));
+
+  app.get("/api/films/:id", (req, res) => {
+    const id = Number(req.params.id);
+    const film = library.getFilm(id);
+    if (!film) return res.status(404).json({ error: "film not found" });
+    const { displayTitle: title, detailsLoaded, ...details } = film;
+    return res.json({ ...details, title, awards: awardDb.filmSnapshot(id) });
+  });
+
+  app.post("/api/films/:id/awards/refresh", async (req, res) => {
+    const id = Number(req.params.id);
+    const snapshot = awardDb.filmSnapshot(id);
+    if (!snapshot) return res.status(404).json({ error: "film not found" });
+    if (!snapshot.refreshDue) return res.json(snapshot);
+    try {
+      await awardDb.getAwards("film", id);
+      return res.json(awardDb.filmSnapshot(id));
+    } catch {
+      return res.status(502).json({ error: "AwardDB unavailable" });
+    }
+  });
+
   app.get("/api/votes", (request, response) => {
     const query = userQuery.safeParse(request.query);
     if (!query.success) return response.status(400).json({ error: "user_id is necessary" });

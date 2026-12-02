@@ -1,5 +1,15 @@
 <template>
-    <section v-if="entries.length" class="award-summary" aria-label="Awards">
+    <section v-if="showSkeleton" class="award-summary" role="status" aria-label="Loading awards">
+        <div class="award-summary-icons">
+            <div class="award-summary-icons-track" aria-hidden="true">
+                <div v-for="definition in definitions" :key="definition.key" class="award-summary-count award-summary-placeholder">
+                    <span :class="['award-summary-icon', `award-summary-icon--${definition.key}`]"></span>
+                    <span class="award-summary-placeholder-number"></span>
+                </div>
+            </div>
+        </div>
+    </section>
+    <section v-else-if="entries.length" class="award-summary" aria-label="Awards">
         <div class="award-summary-icons">
             <div class="award-summary-icons-track">
                 <button
@@ -62,8 +72,8 @@ import { computed, ref, watch } from "vue";
 
 type Award = { id: string; organization: string; status: "win" | "award" | "nomination"; category: string; year: number; context: string | null };
 
-const props = defineProps<{ type: "film" | "person"; id: number | null; userId?: string | number }>();
-const emit = defineEmits<{ settled: [id: number] }>();
+const props = defineProps<{ type: "film" | "person"; id: number | null; items?: Award[]; loading?: boolean; userId?: string | number }>();
+const personLoading = ref(false);
 const awards = ref<Award[]>([]);
 const careerCounts = ref<Record<string, { win: number; nomination: number }>>({});
 const selectedKey = ref<string | null>(null);
@@ -73,12 +83,13 @@ const definitions = [
 ] as const;
 
 const entries = computed(() => definitions.flatMap((definition) => {
-    const records = awards.value.filter((award) => award.organization === definition.organization);
+    const records = (props.type === "film" ? props.items ?? [] : awards.value).filter((award) => award.organization === definition.organization);
     return ([
         { key: `${definition.key}-win`, icon: definition.key, organization: definition.organization, kind: "win" as const, careerTotal: careerCounts.value[definition.organization]?.win ?? 0, awards: records.filter((award) => award.status === "win" || award.status === "award") },
         { key: `${definition.key}-nomination`, icon: definition.key, organization: definition.organization, kind: "nomination" as const, careerTotal: careerCounts.value[definition.organization]?.nomination ?? 0, awards: records.filter((award) => award.status === "nomination") },
     ]).filter((entry) => entry.awards.length > 0 || (props.type === "person" && entry.careerTotal > 0));
 }));
+const showSkeleton = computed(() => !entries.value.length && (props.loading || personLoading.value));
 const selectedEntry = computed(() => entries.value.find((entry) => entry.key === selectedKey.value) ?? null);
 const selectedYearGroups = computed(() => {
     const groups = new Map<number, Award[]>();
@@ -102,16 +113,15 @@ const showContext = (award: Award) => Boolean(award.context) &&
     (props.type === "person" || /\b(actor|actress|acting|performance|performer)\b/i.test(award.category));
 
 watch(() => [props.type, props.id, props.userId] as const, async (_value, _oldValue, onCleanup) => {
+    personLoading.value = false;
     awards.value = [];
     careerCounts.value = {};
     selectedKey.value = null;
-    if (!props.id) return;
-    if (props.type === "person" && !props.userId) { emit("settled", props.id); return; }
-    const requestedId = props.id;
+    if (props.type === "film") return;
+    if (!props.id || (props.type === "person" && !props.userId)) return;
     const controller = new AbortController();
-    let active = true;
-    const timeout = window.setTimeout(() => controller.abort(), 10000);
-    onCleanup(() => { active = false; controller.abort(); window.clearTimeout(timeout); });
+    personLoading.value = true;
+    onCleanup(() => controller.abort());
     try {
         const userQuery = props.type === "person" ? `&user_id=${encodeURIComponent(String(props.userId))}` : "";
         const response = await fetch(`/api/awards?type=${props.type}&id=${props.id}${userQuery}`, { signal: controller.signal });
@@ -124,8 +134,7 @@ watch(() => [props.type, props.id, props.userId] as const, async (_value, _oldVa
     } catch (error) {
         if (!controller.signal.aborted) console.error("Could not load awards", error);
     } finally {
-        window.clearTimeout(timeout);
-        if (active) emit("settled", requestedId);
+        if (!controller.signal.aborted) personLoading.value = false;
     }
 }, { immediate: true });
 </script>
@@ -178,6 +187,27 @@ watch(() => [props.type, props.id, props.userId] as const, async (_value, _oldVa
     &:focus-visible
         outline: 2px solid var(--main-text-color)
         outline-offset: 2px
+
+.award-summary-placeholder
+    cursor: default
+    filter: grayscale(1)
+    opacity: 0.45
+    animation: award-summary-pulse 1.4s ease-in-out infinite alternate
+
+    @media (prefers-reduced-motion: reduce)
+        animation: none
+
+.award-summary-placeholder-number
+    width: 1.5rem
+    height: 0.65rem
+    border-radius: 0.25rem
+    background: currentColor
+
+@keyframes award-summary-pulse
+    from
+        opacity: 0.25
+    to
+        opacity: 0.55
 
 .award-summary-number
     font-size: 1rem

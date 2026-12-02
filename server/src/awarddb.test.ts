@@ -331,3 +331,28 @@ test("Konchalovsky's second AwardDB identity adds career Grand Prix without show
     assert.equal(value(db, "SELECT category AS value FROM awarddb_awards WHERE entity_type = 'person' AND entity_id = 58728"), "Jury's Special Grand Prix");
   } finally { db.close(); }
 });
+
+test("film cards read historical, recent and missing awards without network access", async () => {
+  const db = createDatabase(":memory:");
+  try {
+    const year = new Date().getUTCFullYear();
+    insertFilm(db, 1, year - 5);
+    insertFilm(db, 2, year, 598);
+    const service = new AwardDbService(db, "test-key");
+    const calls: string[] = [];
+    mockAwardDb(() => filmResponse(597), calls);
+    assert.equal(service.filmSnapshot(1)?.status, "unchecked");
+    await service.getAwards("film", 1);
+    const requests = calls.length;
+    db.prepare("UPDATE awarddb_entities SET details_version = 0, fetched_at = 0").run();
+    const archived = service.filmSnapshot(1);
+    assert.equal(archived?.items.length, 1);
+    assert.equal(archived?.refreshDue, false);
+    await service.getAwards("film", 2);
+    assert.equal(service.filmSnapshot(2)?.status, "unmatched");
+    assert.equal(service.filmSnapshot(2)?.refreshDue, false);
+    db.prepare("UPDATE awarddb_entities SET fetched_at = 0 WHERE entity_id = 2").run();
+    assert.equal(service.filmSnapshot(2)?.refreshDue, true);
+    assert.equal(calls.length, requests + 2);
+  } finally { db.close(); }
+});
