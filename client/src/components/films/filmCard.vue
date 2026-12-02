@@ -41,6 +41,7 @@
                 </div>
             </div>
         </div>
+        <award-summary type="film" :id="selectedObjectId" />
         <button
             type="button"
             class="external-film-link"

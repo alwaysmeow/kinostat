@@ -18,5 +18,6 @@
     "world-country-map": "insights/worldCountryMap",
     "countries-tab": "insights/countriesTab",
     "genres-tab": "insights/genresTab",
-    "years-tab": "insights/yearsTab"
+    "years-tab": "insights/yearsTab",
+    "award-summary": "awards/awardSummary"
 }

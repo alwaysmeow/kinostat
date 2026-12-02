@@ -8,6 +8,7 @@ import { config } from "./config.js";
 import { syncLetterboxd } from "./services/letterboxd-sync.js";
 import { importLetterboxd } from "./services/letterboxd-import.js";
 import { LibraryService } from "./services/library.js";
+import { AwardDbService } from "./services/awarddb.js";
 import { PERSON_ROLES } from "./types.js";
 
 const userQuery = z.object({ user_id: z.string().min(1) });
@@ -20,10 +21,12 @@ const personObjectQuery = z.object({
 });
 const peopleQuery = userQuery.extend({ role: z.enum(PERSON_ROLES) });
 const personRolesQuery = userQuery.extend({ id: z.coerce.number().int().positive() });
+const awardsQuery = z.object({ type: z.enum(["film", "person"]), id: z.coerce.number().int().positive() });
 
 export function createApp(db: AppDatabase) {
   const app = express();
   const library = new LibraryService(db);
+  const awardDb = new AwardDbService(db);
   const importHandler: express.RequestHandler[] = [
     express.raw({ type: ["application/zip", "application/octet-stream"], limit: "100mb" }),
     async (request, response) => {
@@ -79,6 +82,19 @@ export function createApp(db: AppDatabase) {
   });
 
   app.get("/api/films", userHandler((service, id) => service.getFilms(id), library));
+
+  app.get("/api/awards", async (request, response) => {
+    const query = awardsQuery.safeParse(request.query);
+    if (!query.success) return response.status(400).json({ error: "valid type and id are necessary" });
+    if (!config.awarddbApiKey) return response.status(503).json({ error: "AwardDB is not configured" });
+    try {
+      const result = await awardDb.getAwards(query.data.type, query.data.id);
+      return result ? response.json(result) : response.status(404).json({ error: "entity not found" });
+    } catch (error) {
+      console.error("AwardDB request failed", error);
+      return response.status(502).json({ error: "Awards are temporarily unavailable" });
+    }
+  });
 
   app.get("/api/object", (request, response) => {
     if (request.query.type === "person") {

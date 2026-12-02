@@ -21,6 +21,7 @@
         <div v-else class="person-card-photo person-card-photo-placeholder" aria-hidden="true">
             <v-icon icon="$account" />
         </div>
+        <award-summary type="person" :id="selectedObjectId" />
         <div v-if="person" class="person-contribution-heading">
             <span>Rated films</span>
             <span>{{ person.films.length }}</span>

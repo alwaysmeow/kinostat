@@ -1,0 +1,178 @@
+<template>
+    <section v-if="entries.length" class="award-summary" aria-label="Awards">
+        <div class="award-summary-icons">
+            <div class="award-summary-icons-track">
+                <button
+                    v-for="entry in entries"
+                    :key="entry.key"
+                    type="button"
+                    :class="['award-summary-count', `award-summary-count--${entry.kind}`, { active: selectedKey === entry.key }]"
+                    :aria-label="`${entry.organization}: ${entry.awards.length} ${entry.kind === 'win' ? 'wins' : 'nominations'}`"
+                    :aria-expanded="selectedKey === entry.key"
+                    @click="selectedKey = selectedKey === entry.key ? null : entry.key"
+                >
+                    <span :class="['award-summary-icon', `award-summary-icon--${entry.icon}`]" aria-hidden="true"></span>
+                    <span class="award-summary-number">×{{ entry.awards.length }}</span>
+                </button>
+            </div>
+        </div>
+        <div v-if="selectedEntry" class="award-summary-details">
+            <div class="award-summary-details-heading">
+                <strong>{{ selectedEntry.organization }}</strong>
+                <span>{{ selectedEntry.kind === "win" ? "Winner" : "Nominee" }}</span>
+            </div>
+            <ul>
+                <li v-for="award in selectedEntry.awards" :key="award.id">
+                    <span>{{ award.category }}</span>
+                    <span>{{ award.year || "" }}</span>
+                </li>
+            </ul>
+        </div>
+    </section>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from "vue";
+
+type Award = { id: string; organization: string; status: "win" | "award" | "nomination"; category: string; year: number };
+
+const props = defineProps<{ type: "film" | "person"; id: number | null }>();
+const awards = ref<Award[]>([]);
+const selectedKey = ref<string | null>(null);
+const definitions = [
+    { key: "oscars", organization: "Academy Awards" },
+    { key: "cannes", organization: "Cannes Film Festival" },
+] as const;
+
+const entries = computed(() => definitions.flatMap((definition) => {
+    const records = awards.value.filter((award) => award.organization === definition.organization);
+    return ([
+        { key: `${definition.key}-win`, icon: definition.key, organization: definition.organization, kind: "win" as const, awards: records.filter((award) => award.status === "win" || award.status === "award") },
+        { key: `${definition.key}-nomination`, icon: definition.key, organization: definition.organization, kind: "nomination" as const, awards: records.filter((award) => award.status === "nomination") },
+    ]).filter((entry) => entry.awards.length > 0);
+}));
+const selectedEntry = computed(() => entries.value.find((entry) => entry.key === selectedKey.value) ?? null);
+
+watch(() => [props.type, props.id] as const, async (_value, _oldValue, onCleanup) => {
+    awards.value = [];
+    selectedKey.value = null;
+    if (!props.id) return;
+    const controller = new AbortController();
+    onCleanup(() => controller.abort());
+    try {
+        const response = await fetch(`/api/awards?type=${props.type}&id=${props.id}`, { signal: controller.signal });
+        if (!response.ok) return;
+        const result = await response.json() as { awards: Award[] };
+        if (!controller.signal.aborted) awards.value = result.awards;
+    } catch (error) {
+        if (!controller.signal.aborted) console.error("Could not load awards", error);
+    }
+}, { immediate: true });
+</script>
+
+<style lang="sass" scoped>
+.award-summary
+    width: 100%
+    min-width: 0
+    box-sizing: border-box
+    padding: 1rem
+    border: 1px solid var(--neutral-shade-two)
+    border-radius: 0.85rem
+    background: var(--neutral-shade-one)
+
+.award-summary-icons
+    overflow-x: auto
+    overflow-y: hidden
+    scrollbar-width: thin
+    overscroll-behavior-x: contain
+
+.award-summary-icons-track
+    display: flex
+    align-items: center
+    justify-content: center
+    width: max-content
+    min-width: 100%
+    gap: 0.65rem
+
+.award-summary-count
+    display: flex
+    align-items: center
+    flex: 0 0 auto
+    min-width: 0
+    line-height: 1.2
+    gap: 0.25rem
+    padding: 0.45rem 0.65rem
+    border: 0
+    border-radius: 0.5rem
+    background: transparent
+    font: inherit
+    cursor: pointer
+
+    &:hover, &.active
+        background: var(--neutral-shade-two)
+
+    &:focus-visible
+        outline: 2px solid var(--main-text-color)
+        outline-offset: 2px
+
+.award-summary-number
+    font-size: 1rem
+    font-weight: 400
+    white-space: nowrap
+
+.award-summary-count--win
+    color: #d7b765
+
+.award-summary-count--nomination
+    color: #a4a4a4
+
+.award-summary-icon
+    display: block
+    width: 2.5rem
+    height: 3.25rem
+    background: currentColor
+
+.award-summary-icon--oscars
+    mask: url('../../assets/oscar.svg') center / contain no-repeat
+
+.award-summary-icon--cannes
+    mask: url('../../assets/palme-dor.svg') center / contain no-repeat
+
+.award-summary-details
+    margin: 1rem 0 0
+    padding: 1rem 0 0
+    border-top: 1px solid var(--neutral-shade-two)
+
+.award-summary-details-heading
+    display: flex
+    justify-content: space-between
+    gap: 0.75rem
+    margin-bottom: 0.75rem
+    font-size: 0.82rem
+
+    strong
+        font-weight: 600
+
+    span
+        color: var(--secondary-text-color)
+
+.award-summary-details ul
+    display: flex
+    flex-direction: column
+    gap: 0.5rem
+    margin: 0
+    padding: 0
+    list-style: none
+
+.award-summary-details li
+    display: flex
+    justify-content: space-between
+    gap: 0.75rem
+    color: var(--main-text-color)
+    font-size: 0.82rem
+    line-height: 1.4
+
+.award-summary-details li span:last-child
+    flex: 0 0 auto
+    color: var(--secondary-text-color)
+</style>
