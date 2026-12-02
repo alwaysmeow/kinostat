@@ -1,6 +1,6 @@
 <template>
     <header class="app-header">
-        <div class="app-brand">KINOSTAT</div>
+        <div class="app-brand" role="link" tabindex="0" aria-label="Frames — home" @click="goHome" @keydown.enter="goHome"><span class="app-brand-mark" aria-hidden="true"></span><span>frames</span></div>
         <div id="header-navigation" class="header-navigation"></div>
         <details ref="profileMenu" class="profile-menu">
             <summary>
@@ -59,9 +59,23 @@
         </div>
     </main>
     <statistic-page v-else-if="selectedUsername" :key="selectedUsername" :user-id="selectedUsername"/>
-    <main v-else class="empty-state">
-        <h1>Letterboxd Statistics</h1>
-        <p>Enter a public profile username to view its ratings.</p>
+    <main v-else class="landing-page">
+        <section class="landing-content" aria-labelledby="landing-title">
+            <div class="landing-logo" aria-hidden="true"></div>
+            <h1 id="landing-title">frames.</h1>
+            <p class="landing-description">Explore the patterns in your Letterboxd ratings: films, people, genres, countries, and years.</p>
+            <form class="landing-profile-form" @submit.prevent="openProfile">
+                <label for="landing-username">Letterboxd username</label>
+                <div class="landing-form-row">
+                    <input id="landing-username" v-model.trim="username" type="text" autocomplete="username" placeholder="username" required />
+                    <button type="submit" :disabled="loading">{{ loading ? "Loading…" : "View profile" }}</button>
+                </div>
+            </form>
+            <div class="landing-secondary">
+                <span>Or use your own data</span>
+                <button type="button" @click="showImportPage">Import Letterboxd ZIP →</button>
+            </div>
+        </section>
     </main>
 </template>
 
@@ -75,6 +89,10 @@ const error = ref("");
 const isImportPage = ref(window.location.pathname === "/import");
 const profileMenu = ref<HTMLDetailsElement | null>(null);
 const letterboxdProfileUrl = computed(() => `https://letterboxd.com/${selectedUsername.value}/`);
+
+function goHome() {
+    window.location.assign("/");
+}
 
 function closeProfileMenu() {
     if (profileMenu.value) profileMenu.value.open = false;
@@ -181,8 +199,24 @@ async function importArchive(event: Event) {
 }
 
 .app-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex: 0 0 auto;
     font-size: 1.25rem;
     font-weight: 800;
+    color: var(--main-text-color);
+    cursor: pointer;
+}
+.app-brand:focus-visible { outline: 2px solid var(--main-text-color); outline-offset: 4px; border-radius: 0.25rem; }
+
+.app-brand-mark {
+    display: block;
+    width: 1.55rem;
+    height: 1.55rem;
+    flex: 0 0 auto;
+    background: currentColor;
+    mask: url("./assets/ribbon-logo-small.svg") center / contain no-repeat;
 }
 
 .header-navigation { flex: 1; min-width: 0; }
@@ -263,8 +297,23 @@ async function importArchive(event: Event) {
 .archive-button input { display: none; }
 .archive-button.disabled { cursor: wait; opacity: 0.55; }
 .profile-error { margin: 1rem auto; color: #e93c3c; text-align: center; }
-.empty-state { padding: 20vh 1rem; text-align: center; color: #888; }
-.empty-state h1 { color: #f2f2f2; font-size: clamp(2rem, 5vw, 4rem); }
+.landing-page { display: grid; place-items: center; box-sizing: border-box; width: min(100% - 2rem, 1440px); min-height: calc(100svh - 72px); margin: 0 auto; }
+.landing-content { box-sizing: border-box; width: min(100%, 560px); padding: 4rem 0 6rem; text-align: center; }
+.landing-logo { width: 5rem; height: 5rem; margin: 0 auto 2.5rem; background: currentColor; mask: url('./assets/ribbon-logo.svg') center / contain no-repeat; }
+.landing-content h1 { margin: 0; color: var(--main-text-color); font-size: clamp(2.4rem, 4vw, 3.5rem); font-weight: 650; line-height: 1.12; letter-spacing: -0.04em; }
+.landing-description { margin: 1.25rem 0 3rem; color: var(--secondary-text-color); font-size: 1rem; line-height: 1.65; }
+.landing-profile-form { text-align: left; }
+.landing-profile-form label { display: block; margin-bottom: 0.65rem; font-size: 0.9rem; font-weight: 600; }
+.landing-form-row { display: flex; gap: 0.65rem; }
+.landing-form-row input { box-sizing: border-box; flex: 1; min-width: 0; height: 50px; padding: 0 1rem; border: 0; border-radius: 1em; outline: none; background: var(--neutral-shade-one); color: var(--main-text-color); font: inherit; }
+.landing-form-row input:focus-visible { outline: 2px solid var(--neutral-shade-two); outline-offset: 2px; }
+.landing-form-row input::placeholder { color: #888; }
+.landing-form-row button { min-width: 130px; padding: 0 1rem; border: 0; border-radius: 1em; background: var(--neutral-shade-two); color: var(--main-text-color); font: inherit; font-weight: 700; cursor: pointer; }
+.landing-form-row button:hover { background: #666; }
+.landing-form-row button:focus-visible, .landing-secondary button:focus-visible { outline: 2px solid var(--main-text-color); outline-offset: 3px; }
+.landing-form-row button:disabled { opacity: 0.6; cursor: wait; }
+.landing-secondary { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.4rem; margin-top: 1.4rem; color: var(--secondary-text-color); font-size: 0.9rem; }
+.landing-secondary button { padding: 0; border: 0; background: none; color: var(--main-text-color); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .import-page { width: min(100% - 2rem, 760px); margin: 0 auto; padding: 3rem 0; }
 .back-button { border: 0; background: none; color: #aaa; cursor: pointer; font: inherit; }
 .import-panel {
@@ -287,5 +336,10 @@ async function importArchive(event: Event) {
     .header-navigation { order: 3; flex-basis: 100%; }
     .profile-menu { margin-left: auto; }
     .profile-menu-panel { position: fixed; top: 4.5rem; right: 1rem; width: calc(100vw - 2rem); }
+    .landing-content { padding: 3rem 0 4rem; }
+    .landing-logo { width: 4rem; height: 4rem; margin-bottom: 2rem; }
+    .landing-description { margin-bottom: 2.5rem; }
+    .landing-form-row { flex-direction: column; }
+    .landing-form-row button { min-height: 50px; }
 }
 </style>
