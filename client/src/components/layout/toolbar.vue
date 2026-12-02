@@ -35,10 +35,10 @@
 
 <script lang="ts">
 import { Options, mixins } from "vue-class-component";
-import StoreMixin from "../mixins/store.mixin";
+import StoreMixin from "../../mixins/store.mixin";
 
-import { SortOrder, InfoTabStatus } from "../common/types";
-import type { SortType, iToolbar } from "../common/types";
+import { SortOrder, InfoTabStatus } from "../../common/types";
+import type { SortType, iToolbar } from "../../common/types";
 
 type PropsType = {
     modelValue: iToolbar;

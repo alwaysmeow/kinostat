@@ -42,9 +42,9 @@
 
 <script lang="ts">
 import { mixins, Options } from "vue-class-component";
-import StoreMixin from "../mixins/store.mixin";
-import QueryMixin from "../mixins/query.mixin";
-import { InfoTabStatus, PERSON_ROLES, type PersonRole } from "../common/types";
+import StoreMixin from "../../mixins/store.mixin";
+import QueryMixin from "../../mixins/query.mixin";
+import { InfoTabStatus, PERSON_ROLES, type PersonRole } from "../../common/types";
 
 @Options({
     watch: {

@@ -19,11 +19,11 @@
 
 <script lang="ts">
 import { mixins } from "vue-class-component";
-import StoreMixin from "../mixins/store.mixin";
-import ChartMixin from "../mixins/chart.mixin";
+import StoreMixin from "../../mixins/store.mixin";
+import ChartMixin from "../../mixins/chart.mixin";
 
-import { SortOrder } from "../common/types";
-import type { Vote, SortType, iToolbar } from "../common/types";
+import { SortOrder } from "../../common/types";
+import type { Vote, SortType, iToolbar } from "../../common/types";
 
 export default class VotesListComponent extends mixins(StoreMixin, ChartMixin) {
     toolbarSettings: iToolbar = {

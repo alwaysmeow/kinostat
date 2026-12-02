@@ -16,8 +16,8 @@
 
 <script lang="ts">
 import { Options, mixins } from "vue-class-component";
-import StoreMixin from '../mixins/store.mixin';
-import { InfoTabStatus, type Vote } from '../common/types';
+import StoreMixin from '../../mixins/store.mixin';
+import { InfoTabStatus, type Vote } from '../../common/types';
 
 type PropsType = {
     vote: Vote;

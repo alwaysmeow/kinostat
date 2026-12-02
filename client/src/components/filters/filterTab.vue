@@ -103,13 +103,13 @@
 <script lang="ts">
 import { mixins, Options } from "vue-class-component";
 import { mdiInformationOutline } from "@mdi/js";
-import StoreMixin from "../mixins/store.mixin";
-import { TabIndex, PERSON_ROLES, type PersonRole, type iFilters } from "../common/types";
+import StoreMixin from "../../mixins/store.mixin";
+import { TabIndex, PERSON_ROLES, type PersonRole, type iFilters } from "../../common/types";
 import {
     startupFilters,
     CURRENT_YEAR,
     THE_ARRIVAL_OF_THE_TRAIN_YEAR,
-} from "../common/const";
+} from "../../common/const";
 
 type PropsType = {
     tabIndex: TabIndex;

@@ -21,7 +21,7 @@
 
 <script lang="ts">
 import { mixins, Options } from "vue-class-component";
-import StoreMixin from "../mixins/store.mixin";
+import StoreMixin from "../../mixins/store.mixin";
 
 type PropsType = {
     modelValue: number[];

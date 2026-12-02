@@ -93,14 +93,14 @@
 
 <script lang="ts">
 import { mixins } from "vue-class-component";
-import StoreMixin from "../mixins/store.mixin";
-import ChartMixin from "../mixins/chart.mixin";
-import type { FilmAttribute } from "../common/types";
+import StoreMixin from "../../mixins/store.mixin";
+import ChartMixin from "../../mixins/chart.mixin";
+import type { FilmAttribute } from "../../common/types";
 import {
     adjustedAttributeRating,
     estimateAttributeRatingMetric,
-} from "../common/genreRating";
-import { relativeRatingColor } from "../common/ratingColor";
+} from "../../common/genreRating";
+import { relativeRatingColor } from "../../common/ratingColor";
 
 export default class GenresTabComponent extends mixins(StoreMixin, ChartMixin) {
     sortMode: "count" | "rating" = "count";

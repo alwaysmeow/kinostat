@@ -19,9 +19,9 @@
 
 <script lang="ts">
 import { Options, mixins } from "vue-class-component";
-import StoreMixin from "../mixins/store.mixin";
-import { InfoTabStatus, type Person, type PersonRole } from "../common/types";
-import QueryMixin from "../mixins/query.mixin";
+import StoreMixin from "../../mixins/store.mixin";
+import { InfoTabStatus, type Person, type PersonRole } from "../../common/types";
+import QueryMixin from "../../mixins/query.mixin";
 
 type PropsType = {
     id: number;

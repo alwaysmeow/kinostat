@@ -105,8 +105,8 @@
 
 <script lang="ts">
 import { mixins } from "vue-class-component";
-import StoreMixin from "../mixins/store.mixin";
-import ChartMixin from "../mixins/chart.mixin";
+import StoreMixin from "../../mixins/store.mixin";
+import ChartMixin from "../../mixins/chart.mixin";
 
 interface Year {
     year: number;

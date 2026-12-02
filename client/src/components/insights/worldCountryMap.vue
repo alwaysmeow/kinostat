@@ -130,8 +130,8 @@ import { computed, ref } from "vue";
 import { feature, merge } from "topojson-client";
 import { geoEquirectangular, geoPath } from "d3-geo";
 import worldAtlas from "world-atlas/countries-110m.json";
-import type { FilmAttribute } from "../common/types";
-import { relativeRatingColor } from "../common/ratingColor";
+import type { FilmAttribute } from "../../common/types";
+import { relativeRatingColor } from "../../common/ratingColor";
 
 type MapMode = "rating" | "count";
 type ViewMode = "world" | "europe";
