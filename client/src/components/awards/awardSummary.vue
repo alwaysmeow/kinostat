@@ -7,12 +7,20 @@
                     :key="entry.key"
                     type="button"
                     :class="['award-summary-count', `award-summary-count--${entry.kind}`, { active: selectedKey === entry.key }]"
-                    :aria-label="`${entry.organization}: ${entry.awards.length} ${entry.kind === 'win' ? 'wins' : 'nominations'}`"
+                    :disabled="props.type === 'person' && entry.awards.length === 0"
+                    :aria-label="props.type === 'person'
+                        ? `${entry.organization}: ${entry.awards.length} of ${entry.careerTotal} career ${entry.kind === 'win' ? 'wins' : 'nominations'} for rated films`
+                        : `${entry.organization}: ${entry.awards.length} ${entry.kind === 'win' ? 'wins' : 'nominations'}`"
                     :aria-expanded="selectedKey === entry.key"
                     @click="selectedKey = selectedKey === entry.key ? null : entry.key"
                 >
                     <span :class="['award-summary-icon', `award-summary-icon--${entry.icon}`]" aria-hidden="true"></span>
-                    <span class="award-summary-number">×{{ entry.awards.length }}</span>
+                    <span v-if="props.type === 'person'" class="award-summary-fraction" aria-hidden="true">
+                        <span class="award-summary-fraction-top">{{ entry.awards.length }}</span>
+                        <span class="award-summary-fraction-slash">⁄</span>
+                        <span class="award-summary-fraction-bottom">{{ entry.careerTotal }}</span>
+                    </span>
+                    <span v-else class="award-summary-number">×{{ entry.awards.length }}</span>
                 </button>
             </div>
         </div>
@@ -56,6 +64,7 @@ type Award = { id: string; organization: string; status: "win" | "award" | "nomi
 
 const props = defineProps<{ type: "film" | "person"; id: number | null; userId?: string | number }>();
 const awards = ref<Award[]>([]);
+const careerCounts = ref<Record<string, { win: number; nomination: number }>>({});
 const selectedKey = ref<string | null>(null);
 const definitions = [
     { key: "oscars", organization: "Academy Awards" },
@@ -65,9 +74,9 @@ const definitions = [
 const entries = computed(() => definitions.flatMap((definition) => {
     const records = awards.value.filter((award) => award.organization === definition.organization);
     return ([
-        { key: `${definition.key}-win`, icon: definition.key, organization: definition.organization, kind: "win" as const, awards: records.filter((award) => award.status === "win" || award.status === "award") },
-        { key: `${definition.key}-nomination`, icon: definition.key, organization: definition.organization, kind: "nomination" as const, awards: records.filter((award) => award.status === "nomination") },
-    ]).filter((entry) => entry.awards.length > 0);
+        { key: `${definition.key}-win`, icon: definition.key, organization: definition.organization, kind: "win" as const, careerTotal: careerCounts.value[definition.organization]?.win ?? 0, awards: records.filter((award) => award.status === "win" || award.status === "award") },
+        { key: `${definition.key}-nomination`, icon: definition.key, organization: definition.organization, kind: "nomination" as const, careerTotal: careerCounts.value[definition.organization]?.nomination ?? 0, awards: records.filter((award) => award.status === "nomination") },
+    ]).filter((entry) => entry.awards.length > 0 || (props.type === "person" && entry.careerTotal > 0));
 }));
 const selectedEntry = computed(() => entries.value.find((entry) => entry.key === selectedKey.value) ?? null);
 const selectedYearGroups = computed(() => {
@@ -93,6 +102,7 @@ const showContext = (award: Award) => Boolean(award.context) &&
 
 watch(() => [props.type, props.id, props.userId] as const, async (_value, _oldValue, onCleanup) => {
     awards.value = [];
+    careerCounts.value = {};
     selectedKey.value = null;
     if (!props.id || (props.type === "person" && !props.userId)) return;
     const controller = new AbortController();
@@ -101,8 +111,11 @@ watch(() => [props.type, props.id, props.userId] as const, async (_value, _oldVa
         const userQuery = props.type === "person" ? `&user_id=${encodeURIComponent(String(props.userId))}` : "";
         const response = await fetch(`/api/awards?type=${props.type}&id=${props.id}${userQuery}`, { signal: controller.signal });
         if (!response.ok) return;
-        const result = await response.json() as { awards: Award[] };
-        if (!controller.signal.aborted) awards.value = result.awards;
+        const result = await response.json() as { awards: Award[]; careerCounts?: Record<string, { win: number; nomination: number }> };
+        if (!controller.signal.aborted) {
+            awards.value = result.awards;
+            careerCounts.value = result.careerCounts ?? {};
+        }
     } catch (error) {
         if (!controller.signal.aborted) console.error("Could not load awards", error);
     }
@@ -147,8 +160,12 @@ watch(() => [props.type, props.id, props.userId] as const, async (_value, _oldVa
     font: inherit
     cursor: pointer
 
-    &:hover, &.active
+    &:not(:disabled):hover, &.active
         background: var(--neutral-shade-two)
+
+    &:disabled
+        opacity: 1
+        cursor: default
 
     &:focus-visible
         outline: 2px solid var(--main-text-color)
@@ -158,6 +175,30 @@ watch(() => [props.type, props.id, props.userId] as const, async (_value, _oldVa
     font-size: 1rem
     font-weight: 400
     white-space: nowrap
+
+.award-summary-fraction
+    display: inline-flex
+    align-items: center
+    flex: 0 0 auto
+    gap: 0.02rem
+    min-height: 2rem
+    font-variant-numeric: tabular-nums
+    color: currentColor
+
+.award-summary-fraction-top, .award-summary-fraction-bottom
+    font-size: 0.88rem
+    line-height: 1
+
+.award-summary-fraction-top
+    transform: translateY(-0.38rem)
+
+.award-summary-fraction-bottom
+    transform: translateY(0.38rem)
+
+.award-summary-fraction-slash
+    font-size: 1.55rem
+    line-height: 1
+    color: currentColor
 
 .award-summary-count--win
     color: #d7b765

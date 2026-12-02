@@ -1,6 +1,6 @@
 import type { AppDatabase } from "../db.js";
 import { config } from "../config.js";
-import { awardDbWorkOverrides } from "./awarddb-overrides.js";
+import { awardDbPersonAliases, awardDbPersonOverrides, awardDbWorkOverrides } from "./awarddb-overrides.js";
 
 const baseUrl = "https://awarddb.com/api/v1";
 
@@ -23,6 +23,7 @@ export interface AwardsResult {
   awardDbId: string | null;
   url: string | null;
   awards: Award[];
+  careerCounts?: Record<string, { win: number; nomination: number }>;
 }
 
 interface SearchHit {
@@ -48,6 +49,7 @@ interface RecognitionUnit {
   category?: { display_name?: string; name_exact?: string } | null;
   works?: Array<{ display_title?: string; title?: string; role?: string; work_id?: string }>;
   recipients?: Array<{ display_name?: string; name?: string; kind?: string; person_id?: string; work_id?: string | null }>;
+  credits?: Array<{ person_id?: string; role?: string }>;
 }
 
 interface Detail {
@@ -56,6 +58,7 @@ interface Detail {
   recognition?: {
     units?: RecognitionUnit[];
     personal?: { units?: RecognitionUnit[] };
+    work_credits?: { units?: RecognitionUnit[] };
   };
 }
 
@@ -82,6 +85,12 @@ function awardFromUnit(unit: RecognitionUnit, type: EntityType, personId?: strin
   };
 }
 
+function isCannesFilmPrizeForDirector(unit: RecognitionUnit): boolean {
+  if (unit.org_id !== "cannes" || (unit.status !== "win" && unit.status !== "award")) return false;
+  const category = unit.category?.display_name || unit.category?.name_exact || "";
+  return /palme d['’]or|\bgrand prix\b/i.test(category);
+}
+
 export class AwardDbService {
   private readonly pending = new Map<string, Promise<AwardsResult>>();
 
@@ -90,18 +99,25 @@ export class AwardDbService {
   async getAwards(type: EntityType, id: number, userId?: string): Promise<AwardsResult | null> {
     const result = await this.getRawAwards(type, id);
     if (!result || type !== "person" || !userId) return result;
-    return { ...result, awards: await this.filterRatedPersonAwards(result.awards, userId) };
+    const careerCounts: NonNullable<AwardsResult["careerCounts"]> = {};
+    for (const award of result.awards) {
+      const count = careerCounts[award.organization] ?? { win: 0, nomination: 0 };
+      count[award.status === "nomination" ? "nomination" : "win"] += 1;
+      careerCounts[award.organization] = count;
+    }
+    return { ...result, awards: await this.filterRatedPersonAwards(result.awards, userId), careerCounts };
   }
 
   private async filterRatedPersonAwards(awards: Award[], userId: string): Promise<Award[]> {
     const workIds = [...new Set(awards.flatMap((award) => award.workIds))];
-    const rated = new Set<string>();
-    const ratedByAwardId = this.db.prepare(`SELECT e.awarddb_id AS id FROM awarddb_entities e
+    const rated = new Map<string, string>();
+    const ratedByAwardId = this.db.prepare(`SELECT e.awarddb_id AS id, f.title FROM awarddb_entities e
+      JOIN films f ON f.id = e.entity_id
       JOIN ratings r ON r.film_id = e.entity_id
       WHERE e.entity_type = 'film' AND e.awarddb_id IS NOT NULL AND r.user_id = ?`)
-      .all(userId) as Array<{ id: string }>;
-    for (const row of ratedByAwardId) rated.add(row.id);
-    const matchingRating = this.db.prepare(`SELECT 1 FROM ratings r JOIN films f ON f.id = r.film_id
+      .all(userId) as Array<{ id: string; title: string }>;
+    for (const row of ratedByAwardId) rated.set(row.id, row.title);
+    const matchingRating = this.db.prepare(`SELECT f.title FROM ratings r JOIN films f ON f.id = r.film_id
       WHERE r.user_id = ? AND f.tmdb_media_type = ? AND f.tmdb_id = ? LIMIT 1`);
     const cachedMatch = this.db.prepare("SELECT tmdb_id AS tmdbId, tmdb_media_type AS mediaType FROM awarddb_work_matches WHERE awarddb_work_id = ?");
     const saveMatch = this.db.prepare(`INSERT INTO awarddb_work_matches (awarddb_work_id, tmdb_id, tmdb_media_type, checked_at)
@@ -120,12 +136,15 @@ export class AwardDbService {
             saveMatch.run(workId, match.tmdbId, match.mediaType, Date.now());
           } catch { return; }
         }
-        if (match?.tmdbId && match.mediaType && matchingRating.get(userId, match.mediaType, match.tmdbId)) rated.add(workId);
+        if (match?.tmdbId && match.mediaType) {
+          const film = matchingRating.get(userId, match.mediaType, match.tmdbId) as { title: string } | undefined;
+          if (film) rated.set(workId, film.title);
+        }
       }));
     }
     return awards.filter((award) => award.workIds.some((workId) => rated.has(workId)))
       .map((award) => ({ ...award, context: award.workRefs.length
-        ? [...new Set(award.workRefs.filter((work) => rated.has(work.id)).map((work) => work.title))].join(", ") || null
+        ? [...new Set(award.workRefs.filter((work) => rated.has(work.id)).map((work) => rated.get(work.id) ?? work.title))].join(", ") || null
         : award.context }));
   }
 
@@ -144,10 +163,10 @@ export class AwardDbService {
         ORDER BY year DESC, organization, category`).all(type, id) as Array<Omit<Award, "workIds" | "workRefs"> & { workIdsJson: string; workRefsJson: string }>;
       const awards = rows.map(({ workIdsJson, workRefsJson, ...award }) => ({ ...award, workIds: JSON.parse(workIdsJson) as string[], workRefs: JSON.parse(workRefsJson) as Award["workRefs"] }));
       cachedResult = { source: "AwardDB", awardDbId: cached.awardDbId, url: cached.url, awards };
-      const overrideId = type === "film" && "mediaType" in entity && entity.mediaType === "movie" && entity.tmdbId
-        ? awardDbWorkOverrides[entity.tmdbId] : undefined;
+      const overrideId = type === "person" ? awardDbPersonOverrides[id]
+        : "mediaType" in entity && entity.mediaType === "movie" && entity.tmdbId ? awardDbWorkOverrides[entity.tmdbId] : undefined;
       // Only retry an earlier empty result when a new manual match is available.
-      if (!recentFilm && cached.detailsVersion >= 5 && (awards.length || !overrideId || cached.awardDbId === overrideId)) {
+      if (!recentFilm && cached.detailsVersion >= 8 && (awards.length || !overrideId || cached.awardDbId === overrideId)) {
         return cachedResult;
       }
     }
@@ -173,7 +192,7 @@ export class AwardDbService {
       if (!result.awardDbId && cachedResult?.awards.length) return cachedResult;
       this.db.transaction(() => {
         this.db.prepare(`INSERT INTO awarddb_entities (entity_type, entity_id, awarddb_id, source_url, fetched_at, details_version)
-          VALUES (?, ?, ?, ?, ?, 5) ON CONFLICT(entity_type, entity_id) DO UPDATE SET
+          VALUES (?, ?, ?, ?, ?, 8) ON CONFLICT(entity_type, entity_id) DO UPDATE SET
           awarddb_id = excluded.awarddb_id, source_url = excluded.source_url, fetched_at = excluded.fetched_at,
           details_version = excluded.details_version`)
           .run(type, id, result.awardDbId, result.url, Date.now());
@@ -200,7 +219,8 @@ export class AwardDbService {
 
   private async lookup(type: EntityType, name: string, tmdbId: number, mediaType?: "movie" | "tv", knownId?: string): Promise<AwardsResult> {
     const scope = type === "film" ? "work" : "person";
-    const overrideId = type === "film" && mediaType === "movie" ? awardDbWorkOverrides[tmdbId] : undefined;
+    const overrideId = type === "person" ? awardDbPersonOverrides[tmdbId]
+      : mediaType === "movie" ? awardDbWorkOverrides[tmdbId] : undefined;
     const directId = overrideId ?? knownId;
     const resolve = async (hits: SearchHit[]): Promise<AwardsResult | null> => {
       for (const hit of hits.filter((item) => item.scope_type === scope).slice(0, 20)) {
@@ -218,8 +238,43 @@ export class AwardDbService {
         if (!verified && entity.id !== overrideId) continue;
 
         const units = type === "film" ? detail.recognition?.units : detail.recognition?.personal?.units;
-        const awards = (units ?? []).map((unit) => awardFromUnit(unit, type, type === "person" ? entity.id : undefined)).filter((award): award is Award => award !== null)
-          .sort((left, right) => right.year - left.year || left.organization.localeCompare(right.organization));
+        const awards = (units ?? []).map((unit) => awardFromUnit(unit, type, type === "person" ? entity.id : undefined)).filter((award): award is Award => award !== null);
+        if (type === "person") {
+          const personDetails = [detail];
+          for (const aliasId of awardDbPersonAliases[tmdbId] ?? []) {
+            const alias = await this.request<Detail>(`/people/${encodeURIComponent(aliasId)}`);
+            if (alias.person?.id === aliasId && alias.person.kind === "person") personDetails.push(alias);
+          }
+          const directedWorkIds = new Set<string>();
+          for (const personDetail of personDetails) {
+            const personId = personDetail.person?.id;
+            if (!personId) continue;
+            if (personId !== entity.id) {
+              for (const unit of personDetail.recognition?.personal?.units ?? []) {
+                const award = awardFromUnit(unit, "person", personId);
+                if (award && !awards.some((existing) => existing.id === award.id)) awards.push(award);
+              }
+            }
+            for (const unit of personDetail.recognition?.work_credits?.units ?? []) {
+              if (unit.org_id !== "cannes" || !unit.credits?.some((credit) => credit.person_id === personId && credit.role === "director")) continue;
+              for (const work of unit.works ?? []) if (work.work_id) directedWorkIds.add(work.work_id);
+            }
+          }
+          const workIds = [...directedWorkIds];
+          for (let index = 0; index < workIds.length; index += 4) {
+            const workAwards = await Promise.all(workIds.slice(index, index + 4).map(async (workId) => {
+              const workDetail = await this.request<Detail>(`/works/${encodeURIComponent(workId)}`);
+              return (workDetail.recognition?.units ?? [])
+                .filter(isCannesFilmPrizeForDirector)
+                .map((unit) => awardFromUnit({ ...unit, works: unit.works?.filter((work) => work.work_id === workId) }, "person", entity.id))
+                .filter((award): award is Award => award !== null);
+            }));
+            for (const award of workAwards.flat()) {
+              if (!awards.some((existing) => existing.id === award.id)) awards.push(award);
+            }
+          }
+        }
+        awards.sort((left, right) => right.year - left.year || left.organization.localeCompare(right.organization));
         const url = hit.website_url?.startsWith("/")
           ? `https://awarddb.com${hit.website_url}`
           : type === "film" && entity.url_slug ? `https://awarddb.com/works/film/${entity.url_slug}` : null;

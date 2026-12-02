@@ -138,7 +138,7 @@ test("legacy awards refresh through their saved AwardDB URL", async () => {
     const service = new AwardDbService(db, "test-key");
     assert.equal((await service.getAwards("film", 1))?.awards[0]?.context, "Test Actor");
     assert.ok(calls[0]?.includes("/works/milk-2"));
-    assert.equal(value(db, "SELECT details_version AS value FROM awarddb_entities WHERE entity_id = 1"), 5);
+    assert.equal(value(db, "SELECT details_version AS value FROM awarddb_entities WHERE entity_id = 1"), 8);
     assert.equal(value(db, "SELECT context AS value FROM awarddb_awards WHERE entity_id = 1"), "Test Actor");
   } finally { db.close(); }
 });
@@ -161,7 +161,7 @@ test("person awards marked by the old context parser are refreshed", async () =>
     const result = await new AwardDbService(db, "test-key").getAwards("person", 525);
     assert.equal(result?.awards[0]?.context, "Oppenheimer");
     assert.ok(calls[0]?.includes("/people/p-9jx"));
-    assert.equal(value(db, "SELECT details_version AS value FROM awarddb_entities WHERE entity_id = 525"), 5);
+    assert.equal(value(db, "SELECT details_version AS value FROM awarddb_entities WHERE entity_id = 525"), 8);
     assert.equal(value(db, "SELECT context AS value FROM awarddb_awards WHERE entity_id = 525"), "Oppenheimer");
   } finally { db.close(); }
 });
@@ -187,6 +187,8 @@ test("person awards follow the current user's rated films", async () => {
     db.prepare("INSERT INTO people (id, name) VALUES (?, ?)").run(525, "Christopher Nolan");
     insertFilm(db, 1, 2010, 100);
     insertFilm(db, 2, 2020, 200);
+    db.prepare("UPDATE films SET title = ? WHERE id = ?").run("Rated Film", 1);
+    db.prepare("UPDATE films SET title = ? WHERE id = ?").run("Other Film", 2);
     db.prepare("INSERT INTO users (id, username) VALUES (?, ?)").run("a", "a");
     db.prepare("INSERT INTO users (id, username) VALUES (?, ?)").run("b", "b");
     db.prepare("INSERT INTO ratings (user_id, film_id, value) VALUES (?, ?, ?)").run("a", 1, 8);
@@ -212,6 +214,10 @@ test("person awards follow the current user's rated films", async () => {
     const awardsA = (await service.getAwards("person", 525, "a"))?.awards;
     assert.deepEqual(awardsA?.map((award) => award.id), ["g-one", "g-shared"]);
     assert.equal(awardsA?.find((award) => award.id === "g-shared")?.context, "Rated Film");
+    assert.deepEqual((await service.getAwards("person", 525, "a"))?.careerCounts, {
+      "Academy Awards": { win: 1, nomination: 1 },
+      "Cannes Film Festival": { win: 1, nomination: 0 },
+    });
     const workRequests = calls.filter((url) => url.includes("/works/"));
     assert.equal(workRequests.length, 2);
     const awardsB = (await service.getAwards("person", 525, "b"))?.awards;
@@ -220,5 +226,108 @@ test("person awards follow the current user's rated films", async () => {
     assert.equal(calls.filter((url) => url.includes("/works/")).length, 2);
     db.prepare("DELETE FROM ratings WHERE user_id = ? AND film_id = ?").run("a", 1);
     assert.deepEqual((await service.getAwards("person", 525, "a"))?.awards, []);
+  } finally { db.close(); }
+});
+
+test("Cannes Palme and Grand Prix count for credited directors, but other film prizes do not", async () => {
+  const db = createDatabase(":memory:");
+  try {
+    db.prepare("INSERT INTO people (id, name) VALUES (?, ?)").run(8452, "Andrei Tarkovsky");
+    insertFilm(db, 1, 1972, 593);
+    db.prepare("UPDATE films SET title = ? WHERE id = ?").run("Solaris", 1);
+    db.prepare("INSERT INTO users (id, username) VALUES (?, ?)").run("viewer", "viewer");
+    db.prepare("INSERT INTO ratings (user_id, film_id, value) VALUES (?, ?, ?)").run("viewer", 1, 9);
+    const calls: string[] = [];
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      calls.push(url);
+      let body: object;
+      if (url.includes("/people/p-gx")) body = {
+        person: { id: "p-gx", kind: "person", identifiers: [] },
+        recognition: { personal: { units: [] }, work_credits: { units: [
+          { id: "s-1", status: "selection", org_id: "cannes", credits: [{ person_id: "p-gx", role: "director" }], works: [{ work_id: "w-solaris" }] },
+          { id: "s-2", status: "selection", org_id: "cannes", credits: [{ person_id: "p-gx", role: "director" }], works: [{ work_id: "w-other" }] },
+        ] } },
+      };
+      else {
+        const solaris = url.includes("w-solaris");
+        const workId = solaris ? "w-solaris" : "w-other";
+        const title = solaris ? "Solaris" : "Other Film";
+        body = { work: { id: workId, type: "film", identifiers: [{ id_type: "tmdb", status: "verified", value: solaris ? "593" : "999" }] },
+          recognition: { units: [
+            { id: solaris ? "g-solaris" : "g-other", status: "award", org_id: "cannes", category: { display_name: solaris ? "Jury's Special Grand Prix" : "Palme d'or" },
+              event: { event_year: solaris ? 1972 : 1983 }, works: [{ work_id: workId, display_title: title }] },
+            { id: `g-acting-${workId}`, status: "award", org_id: "cannes", category: { display_name: "Best Actress" },
+              event: { event_year: solaris ? 1972 : 1983 }, works: [{ work_id: workId, display_title: title }] },
+          ] } };
+      }
+      return new Response(JSON.stringify(body), { status: 200 });
+    };
+    const service = new AwardDbService(db, "test-key");
+    const result = await service.getAwards("person", 8452, "viewer");
+    assert.deepEqual(result?.awards.map((award) => [award.id, award.context]), [["g-solaris", "Solaris"]]);
+    assert.deepEqual(result?.careerCounts?.["Cannes Film Festival"], { win: 2, nomination: 0 });
+    assert.ok(calls[0]?.includes("/people/p-gx"));
+    assert.equal(value(db, "SELECT count(*) AS value FROM awarddb_awards WHERE entity_type = 'person'"), 2);
+  } finally { db.close(); }
+});
+
+test("a verified person override resolves Zvyagintsev despite the different spelling", async () => {
+  const db = createDatabase(":memory:");
+  try {
+    db.prepare("INSERT INTO people (id, name) VALUES (?, ?)").run(68519, "Andrei Zvyagintsev");
+    insertFilm(db, 1, 2014, 265180);
+    db.prepare("UPDATE films SET title = ? WHERE id = ?").run("Leviathan", 1);
+    db.prepare("INSERT INTO users (id, username) VALUES (?, ?)").run("viewer", "viewer");
+    db.prepare("INSERT INTO ratings (user_id, film_id, value) VALUES (?, ?, ?)").run("viewer", 1, 8);
+    const calls: string[] = [];
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.includes("/search?")) throw new Error("must use the verified AwardDB person ID");
+      const body = url.includes("/people/p-r")
+        ? { person: { id: "p-r", kind: "person", identifiers: [{ id_type: "tmdb", status: "verified", value: "68519" }] },
+            recognition: { personal: { units: [{ id: "g-vb", status: "award", org_id: "cannes", category: { display_name: "Award for Best Screenplay" },
+              event: { event_year: 2014 }, works: [{ work_id: "w-3qm", display_title: "Leviathan" }] }] } } }
+        : { work: { id: "w-3qm", type: "film", identifiers: [{ id_type: "tmdb", status: "verified", value: "265180" }] } };
+      return new Response(JSON.stringify(body), { status: 200 });
+    };
+    const result = await new AwardDbService(db, "test-key").getAwards("person", 68519, "viewer");
+    assert.deepEqual(result?.awards.map((award) => [award.category, award.context]), [["Award for Best Screenplay", "Leviathan"]]);
+    assert.deepEqual(result?.careerCounts?.["Cannes Film Festival"], { win: 1, nomination: 0 });
+    assert.ok(calls[0]?.includes("/people/p-r"));
+  } finally { db.close(); }
+});
+
+test("Konchalovsky's second AwardDB identity adds career Grand Prix without showing an unrated film", async () => {
+  const db = createDatabase(":memory:");
+  try {
+    db.prepare("INSERT INTO people (id, name) VALUES (?, ?)").run(58728, "Andrei Konchalovsky");
+    insertFilm(db, 1, 1966, 895);
+    db.prepare("INSERT INTO users (id, username) VALUES (?, ?)").run("viewer", "viewer");
+    db.prepare("INSERT INTO ratings (user_id, film_id, value) VALUES (?, ?, ?)").run("viewer", 1, 9);
+    const calls: string[] = [];
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      calls.push(url);
+      const body = url.includes("/search?")
+        ? { data: [{ public_id: "p-gs", scope_type: "person", title: "Andrei Konchalovsky" }] }
+        : url.includes("/people/p-gs")
+          ? { person: { id: "p-gs", kind: "person", identifiers: [{ id_type: "tmdb", status: "verified", value: "58728" }] }, recognition: { personal: { units: [] }, work_credits: { units: [] } } }
+          : url.includes("/people/p-gt")
+            ? { person: { id: "p-gt", kind: "person", identifiers: [] }, recognition: { personal: { units: [] }, work_credits: { units: [
+                { id: "g-selection", status: "selection", org_id: "cannes", credits: [{ person_id: "p-gt", role: "director" }], works: [{ work_id: "w-5c7" }] },
+              ] } } }
+            : { work: { id: "w-5c7", type: "film", identifiers: [{ id_type: "tmdb", status: "verified", value: "68553" }] }, recognition: { units: [
+                { id: "g-ap", status: "award", org_id: "cannes", category: { display_name: "Jury's Special Grand Prix" }, event: { event_year: 1979 }, works: [{ work_id: "w-5c7", display_title: "Siberiada" }] },
+              ] } };
+      return new Response(JSON.stringify(body), { status: 200 });
+    };
+    const service = new AwardDbService(db, "test-key");
+    const result = await service.getAwards("person", 58728, "viewer");
+    assert.deepEqual(result?.awards, []);
+    assert.deepEqual(result?.careerCounts?.["Cannes Film Festival"], { win: 1, nomination: 0 });
+    assert.ok(calls.some((url) => url.includes("/people/p-gt")));
+    assert.equal(value(db, "SELECT category AS value FROM awarddb_awards WHERE entity_type = 'person' AND entity_id = 58728"), "Jury's Special Grand Prix");
   } finally { db.close(); }
 });
