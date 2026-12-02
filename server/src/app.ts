@@ -12,7 +12,6 @@ import { AwardDbService } from "./services/awarddb.js";
 import { PERSON_ROLES } from "./types.js";
 
 const userQuery = z.object({ user_id: z.string().min(1) });
-const objectQuery = z.object({ type: z.enum(["film", "series", "person"]), id: z.coerce.number().int().positive() });
 const personObjectQuery = z.object({
   type: z.literal("person"),
   id: z.coerce.number().int().positive(),
@@ -81,8 +80,7 @@ export function createApp(db: AppDatabase) {
     const id = Number(req.params.id);
     const film = library.getFilm(id);
     if (!film) return res.status(404).json({ error: "film not found" });
-    const { displayTitle: title, detailsLoaded, ...details } = film;
-    return res.json({ ...details, title, awards: awardDb.filmSnapshot(id) });
+    return res.json({ ...film, awards: awardDb.filmSnapshot(id) });
   });
 
   app.post("/api/films/:id/awards/refresh", async (req, res) => {
@@ -97,14 +95,6 @@ export function createApp(db: AppDatabase) {
       return res.status(502).json({ error: "AwardDB unavailable" });
     }
   });
-
-  app.get("/api/votes", (request, response) => {
-    const query = userQuery.safeParse(request.query);
-    if (!query.success) return response.status(400).json({ error: "user_id is necessary" });
-    return response.json(library.getVotes(query.data.user_id));
-  });
-
-  app.get("/api/films", userHandler((service, id) => service.getFilms(id), library));
 
   app.get("/api/awards", async (request, response) => {
     const query = awardsQuery.safeParse(request.query);
@@ -121,16 +111,10 @@ export function createApp(db: AppDatabase) {
   });
 
   app.get("/api/object", (request, response) => {
-    if (request.query.type === "person") {
-      const personQuery = personObjectQuery.safeParse(request.query);
-      if (!personQuery.success) return response.status(400).json({ error: "person lookup requires user_id and a supported role" });
-      const person = library.getPerson(personQuery.data.user_id, personQuery.data.id, personQuery.data.role);
-      return person ? response.json({ person }) : response.status(404).json({ error: "person not found" });
-    }
-    const query = objectQuery.safeParse(request.query);
-    if (!query.success) return response.status(400).json({ error: "valid id and type are necessary" });
-    const film = library.getFilm(query.data.id);
-    return film ? response.json({ film }) : response.status(404).json({ error: "film not found" });
+    const personQuery = personObjectQuery.safeParse(request.query);
+    if (!personQuery.success) return response.status(400).json({ error: "person lookup requires user_id and a supported role" });
+    const person = library.getPerson(personQuery.data.user_id, personQuery.data.id, personQuery.data.role);
+    return person ? response.json({ person }) : response.status(404).json({ error: "person not found" });
   });
 
   app.get("/api/people", (request, response) => {
@@ -143,8 +127,6 @@ export function createApp(db: AppDatabase) {
     if (!query.success) return response.status(400).json({ error: "user_id and person id are necessary" });
     return response.json(library.getPersonRoles(query.data.user_id, query.data.id));
   });
-  app.get("/api/actors", userHandler((service, id) => service.getPeople(id, "actor"), library));
-  app.get("/api/directors", userHandler((service, id) => service.getPeople(id, "director"), library));
   app.get("/api/countries", userHandler((service, id) => service.getAttributes(id, "countries_json"), library));
   app.get("/api/genres", userHandler((service, id) => service.getAttributes(id, "genres_json"), library));
 

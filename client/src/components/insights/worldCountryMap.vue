@@ -297,7 +297,7 @@ function selectCountry(country: FilmAttribute) {
         color: var(--secondary-text-color)
 
 .country-atlas-kicker
-    color: var(--kinopoisk-color)
+    color: var(--accent-color)
     font-size: 0.7rem
     font-weight: 700
     letter-spacing: 0.12em
@@ -535,7 +535,7 @@ function selectCountry(country: FilmAttribute) {
         white-space: nowrap
 
     strong
-        color: var(--kinopoisk-color)
+        color: var(--accent-color)
 
     small
         grid-column: 1 / -1

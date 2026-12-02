@@ -60,47 +60,6 @@ export default class StoreMixin extends Vue {
         store.setVotes(data);
     }
 
-    setActors(actors: Person[]): void {
-        useStatistic().setPeople("actor", actors);
-    }
-
-    setDirectors(directors: Person[]): void {
-        useStatistic().setPeople("director", directors);
-    }
-
-    setPersonAttributes(
-        list: PersonRole,
-        id: number,
-        attributes: Partial<Person>
-    ): void {
-        const store = useStatistic();
-        const personIndex = store.people[list].findIndex((person) => person.id === id);
-        if (personIndex !== -1) {
-            store.$patch((state) => {
-                    state.people[list][personIndex] = {
-                    ...state.people[list][personIndex],
-                    ...attributes,
-                };
-            });
-        }
-    }
-
-    getDirector(id: number): Person | undefined {
-        return this.getPersonByRole("director", id);
-    }
-
-    setDirectorAttributes(id: number, attributes: Partial<Person>): void {
-        this.setPersonAttributes("director", id, attributes);
-    }
-
-    getActor(id: number): Person | undefined {
-        return this.getPersonByRole("actor", id);
-    }
-
-    setActorAttributes(id: number, attributes: Partial<Person>): void {
-        this.setPersonAttributes("actor", id, attributes);
-    }
-
     setCountries(countries: FilmAttribute[]) {
         const store = useStatistic();
         store.countries = countries;

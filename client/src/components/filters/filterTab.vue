@@ -296,7 +296,7 @@ export default class FilterTabComponent extends mixins(StoreMixin) {
             cursor: pointer
 
             &:hover
-                color: var(--kinopoisk-color)
+                color: var(--accent-color)
 
             input
                 position: absolute
@@ -305,13 +305,13 @@ export default class FilterTabComponent extends mixins(StoreMixin) {
                 opacity: 0
 
                 &:checked + .role-switch
-                    background: var(--kinopoisk-color)
+                    background: var(--accent-color)
 
                     &::after
                         transform: translateX(1.15rem)
 
                 &:focus-visible + .role-switch
-                    outline: 2px solid var(--kinopoisk-color)
+                    outline: 2px solid var(--accent-color)
                     outline-offset: 3px
 
             .role-switch
@@ -352,7 +352,7 @@ export default class FilterTabComponent extends mixins(StoreMixin) {
         font-size: 0.8rem
 
         &:hover, &[aria-pressed="true"]
-            color: var(--kinopoisk-color)
+            color: var(--accent-color)
 
     .filter-buttons-block
         display: flex
@@ -375,7 +375,7 @@ export default class FilterTabComponent extends mixins(StoreMixin) {
             text-transform: none
 
             &.filter-button-primary
-                background-color: var(--kinopoisk-color) !important
+                background-color: var(--accent-color) !important
                 color: white !important
 
             &:hover

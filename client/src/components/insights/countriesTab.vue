@@ -262,7 +262,7 @@ export default class CountriesTabComponent extends mixins(StoreMixin, ChartMixin
             cursor: pointer
 
             &:hover strong
-                color: var(--kinopoisk-color)
+                color: var(--accent-color)
 
             &::before
                 content: counter(ranking)

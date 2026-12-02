@@ -30,7 +30,7 @@ describe("Letterboxd-compatible API", () => {
     });
   });
 
-  it("imports Letterboxd ratings and preserves the legacy votes contract", async () => {
+  it("imports Letterboxd ratings and serves ratings with film details", async () => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), "kinostat-test-"));
     temporaryDirectories.push(directory);
     fs.writeFileSync(path.join(directory, "ratings.csv"), [
@@ -57,15 +57,6 @@ describe("Letterboxd-compatible API", () => {
     const refresh = await request(app).post("/api/films/1/awards/refresh").expect(200);
     assert.deepEqual(refresh.body, details.body.awards);
 
-    const response = await request(createApp(db)).get("/api/votes?user_id=39950340").expect(200);
-    assert.equal(response.body.length, 1);
-    assert.deepEqual(response.body[0], {
-      ...response.body[0],
-      value: 9,
-      alt: "Interstellar (2014)",
-      time: "01.01.26 00:00",
-      letterboxdUri: "https://boxd.it/4VZ8",
-    });
   });
 
   it("aggregates people, countries and genres from cached metadata", async () => {
@@ -86,20 +77,20 @@ describe("Letterboxd-compatible API", () => {
       .run("1", film.lastInsertRowid, "2025-04-03");
 
     const app = createApp(db);
-    const actor = (await request(app).get("/api/actors?user_id=1").expect(200)).body[0];
-    const director = (await request(app).get("/api/directors?user_id=1").expect(200)).body[0];
+    const actor = (await request(app).get("/api/people?user_id=1&role=actor").expect(200)).body[0];
+    const director = (await request(app).get("/api/people?user_id=1&role=director").expect(200)).body[0];
     assert.equal(actor.name, "Actor");
     assert.equal(actor.averageVote, 8);
     assert.equal(director.name, "Director");
     assert.equal(director.averageVote, 8);
     assert.deepEqual((await request(app).get("/api/countries?user_id=1").expect(200)).body[0], { name: "США", films: [1], averageVote: 8 });
     assert.deepEqual((await request(app).get("/api/genres?user_id=1").expect(200)).body[0], { name: "драма", films: [1], averageVote: 8 });
-    assert.equal((await request(app).get("/api/votes?user_id=1").expect(200)).body[0].time, "03.04.25 00:00");
+    assert.equal((await request(app).get("/api/users/1/ratings").expect(200)).body[0].effectiveDate, "2025-04-03");
 
     db.prepare(`UPDATE rating_date_overrides SET rated_at = ?
       WHERE user_id = ? AND film_id = ?`)
       .run("2027-01-01", "1", film.lastInsertRowid);
-    assert.equal((await request(app).get("/api/votes?user_id=1").expect(200)).body[0].time, "22.11.26 00:00");
+    assert.equal((await request(app).get("/api/users/1/ratings").expect(200)).body[0].effectiveDate, "2026-11-22");
   });
 
   it("splits TMDB's composite action and adventure genre", async () => {
@@ -127,8 +118,8 @@ describe("Letterboxd-compatible API", () => {
     );
 
     const details = (await request(app)
-      .get(`/api/object?type=film&id=${film.lastInsertRowid}`)
-      .expect(200)).body.film;
+      .get(`/api/films/${film.lastInsertRowid}`)
+      .expect(200)).body;
     assert.deepEqual(details.genres, ["action", "adventure"]);
   });
 
@@ -185,12 +176,12 @@ describe("Letterboxd-compatible API", () => {
     addRating.run("1", leadingRole.lastInsertRowid, 9);
 
     const app = createApp(db);
-    const people = (await request(app).get("/api/actors?user_id=1").expect(200)).body;
+    const people = (await request(app).get("/api/people?user_id=1&role=actor").expect(200)).body;
     assert.equal(people.length, 6);
     assert.deepEqual(people.find((person: { id: number }) => person.id === 6).films, [1, 2]);
     assert.equal(people.some((person: { id: number }) => person.id === 7), false);
 
-    const details = (await request(app).get(`/api/object?type=film&id=${ensemble.lastInsertRowid}`).expect(200)).body.film;
+    const details = (await request(app).get(`/api/films/${ensemble.lastInsertRowid}`).expect(200)).body;
     assert.equal(details.actors.length, 5);
   });
 
@@ -208,7 +199,7 @@ describe("Letterboxd-compatible API", () => {
     db.prepare("INSERT INTO ratings (user_id, film_id, value) VALUES (?, ?, ?)")
       .run("1", film.lastInsertRowid, 4);
 
-    const person = (await request(createApp(db)).get("/api/actors?user_id=1").expect(200)).body[0];
+    const person = (await request(createApp(db)).get("/api/people?user_id=1&role=actor").expect(200)).body[0];
     assert.deepEqual(person.films, [Number(film.lastInsertRowid)]);
     assert.equal(person.averageVote, 4);
     const details = (await request(createApp(db)).get("/api/object?type=person&user_id=1&role=actor&id=10").expect(200)).body.person;
@@ -233,9 +224,10 @@ describe("Letterboxd-compatible API", () => {
     });
 
     assert.equal(result.synced, 1);
-    const votes = (await request(createApp(db)).get("/api/votes?user_id=example").expect(200)).body;
+    const votes = (await request(createApp(db)).get("/api/users/example/ratings").expect(200)).body;
     assert.equal(votes[0].value, 9);
-    assert.equal(votes[0].tmdbId, 157336);
+    const film = await request(createApp(db)).get(`/api/films/${votes[0].filmId}`).expect(200);
+    assert.equal(film.body.tmdbId, 157336);
     assert.equal(votes[0].letterboxdUri, "https://letterboxd.com/film/interstellar/");
   });
 
@@ -295,7 +287,7 @@ describe("Letterboxd-compatible API", () => {
     assert.equal(imported.body.username, "example");
     assert.equal(imported.body.removed, 1);
 
-    const votes = (await request(createApp(db)).get("/api/votes?user_id=example").expect(200)).body;
+    const votes = (await request(createApp(db)).get("/api/users/example/ratings").expect(200)).body;
     assert.equal(votes.length, 1);
     assert.equal(votes[0].value, 9);
 
@@ -314,7 +306,7 @@ describe("Letterboxd-compatible API", () => {
     });
     assert.equal(syncResult.synced, 0);
     assert.equal(syncResult.skippedBeforeFullImport, 1);
-    const afterSync = (await request(createApp(db)).get("/api/votes?user_id=example").expect(200)).body;
+    const afterSync = (await request(createApp(db)).get("/api/users/example/ratings").expect(200)).body;
     assert.equal(afterSync.length, 1);
   });
 });

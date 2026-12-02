@@ -35,41 +35,10 @@ export class LibraryService {
     }));
   }
 
-  getVotes(userId: string) {
-    return this.votes(userId).map((row, num) => ({
-      num,
-      value: row.value,
-      alt: `${row.title} (${row.year})`,
-      url: `/film/${row.id}/`,
-      time: this.legacyDate(row.effective_date),
-      letterboxdUri: row.letterboxd_uri,
-      tmdbId: row.tmdb_id,
-    }));
-  }
-
   getFilm(id: number) {
     const row = this.db.prepare("SELECT * FROM films WHERE id = ?").get(id) as FilmRow | undefined;
     if (!row) return null;
     return this.formatFilm(row);
-  }
-
-  getFilms(userId: string) {
-    return this.votes(userId).map((row) => ({
-      id: row.id,
-      tmdbId: row.tmdb_id,
-      displayTitle: row.title,
-      year: row.year,
-      letterboxdUri: row.letterboxd_uri,
-      posterBaseUrl: row.poster_base_url,
-      countries: [],
-      genres: [],
-      actors: [],
-      directors: [],
-      writers: [],
-      cinematographers: [],
-      composers: [],
-      detailsLoaded: false,
-    }));
   }
 
   private formatFilm(row: FilmRow) {
@@ -81,7 +50,7 @@ export class LibraryService {
     return {
       id: row.id,
       tmdbId: row.tmdb_id,
-      displayTitle: row.title,
+      title: row.title,
       year: row.year,
       letterboxdUri: row.letterboxd_uri,
       posterBaseUrl: row.poster_base_url,
@@ -92,7 +61,6 @@ export class LibraryService {
       writers: credits.filter((person) => person.role === "writer"),
       cinematographers: credits.filter((person) => person.role === "cinematographer"),
       composers: credits.filter((person) => person.role === "composer"),
-      detailsLoaded: true,
     };
   }
 
@@ -143,8 +111,7 @@ export class LibraryService {
     return [...people.values()].map(({ values, profilePath, ...person }) => ({
       ...person,
       averageVote: average(values),
-      filmography: person.films.map((id) => ({ id, contextData: { role } })),
-      img: { photo: profilePath ? { x1: profilePath, x2: profilePath } : {} },
+      photo: profilePath ?? null,
     }));
   }
 
@@ -167,8 +134,7 @@ export class LibraryService {
       ...person,
       films: uniqueCredits.map((credit) => credit.filmId),
       averageVote: average(uniqueCredits.map((credit) => credit.value)),
-      filmography: uniqueCredits.map((credit) => ({ id: credit.filmId, contextData: { role } })),
-      img: { photo: profilePath ? { x1: profilePath, x2: profilePath } : {} },
+      photo: profilePath ?? null,
     };
   }
 
@@ -199,12 +165,6 @@ export class LibraryService {
     }));
   }
 
-  private legacyDate(value: string | null) {
-    if (!value) return "";
-    const date = new Date(`${value}T00:00:00Z`);
-    if (Number.isNaN(date.valueOf())) return value;
-    return `${String(date.getUTCDate()).padStart(2, "0")}.${String(date.getUTCMonth() + 1).padStart(2, "0")}.${String(date.getUTCFullYear()).slice(-2)} 00:00`;
-  }
 }
 
 function average(values: number[]) {

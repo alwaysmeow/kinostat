@@ -78,7 +78,7 @@ function onKeydown(event: KeyboardEvent, value: OptionValue) {
         background: rgba(255, 255, 255, 0.08)
 
     &:focus-visible
-        outline: 2px solid var(--kinopoisk-color)
+        outline: 2px solid var(--accent-color)
         outline-offset: 2px
 
     &.active

@@ -290,7 +290,7 @@ export default class FilmCardComponent extends mixins(StoreMixin, QueryMixin) {
         cursor: pointer
 
         &:hover, &:focus-visible
-            color: var(--kinopoisk-color)
+            color: var(--accent-color)
 
     .film-card-rated
         color: var(--secondary-text-color)
@@ -318,7 +318,7 @@ export default class FilmCardComponent extends mixins(StoreMixin, QueryMixin) {
         cursor: zoom-in
 
         &:focus-visible
-            outline: 2px solid var(--kinopoisk-color)
+            outline: 2px solid var(--accent-color)
             outline-offset: 3px
 
         &.poster-thumbnail-hidden
@@ -389,7 +389,7 @@ export default class FilmCardComponent extends mixins(StoreMixin, QueryMixin) {
             cursor: pointer
 
             &:hover, &:focus-visible
-                color: var(--kinopoisk-color)
+                color: var(--accent-color)
 
     .film-card-attribute-list
         display: flex
@@ -407,8 +407,8 @@ export default class FilmCardComponent extends mixins(StoreMixin, QueryMixin) {
             transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease
 
             &:hover, &:focus-visible
-                background: var(--kinopoisk-color)
-                border-color: var(--kinopoisk-color)
+                background: var(--accent-color)
+                border-color: var(--accent-color)
                 color: var(--neutral-shade-one)
 
     .film-card-person-list

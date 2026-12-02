@@ -100,7 +100,7 @@ export default class StatSummaryItemComponent extends Vue {
         cursor: pointer
 
         &:hover .stat-summary-value
-            color: var(--kinopoisk-color)
+            color: var(--accent-color)
 
 .stat-summary-value
     font-size: 1.35rem
@@ -135,7 +135,7 @@ export default class StatSummaryItemComponent extends Vue {
             cursor: pointer
 
             &:hover strong
-                color: var(--kinopoisk-color)
+                color: var(--accent-color)
 
         strong
             overflow: hidden

@@ -470,7 +470,7 @@ export default class YearsTabComponent extends mixins(StoreMixin, ChartMixin) {
         cursor: pointer
 
         &:hover strong
-            color: var(--kinopoisk-color)
+            color: var(--accent-color)
 
         strong
             margin-bottom: 0.25rem

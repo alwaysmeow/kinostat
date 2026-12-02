@@ -56,7 +56,7 @@ export default class FilmListTabComponent extends mixins(StoreMixin) {
             font-size: 0.9rem
 
     .film-list-eyebrow
-        color: var(--kinopoisk-color)
+        color: var(--accent-color)
         font-size: 0.72rem
         font-weight: 700
         letter-spacing: 0.08em

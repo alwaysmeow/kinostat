@@ -71,7 +71,6 @@ import StoreMixin from "../mixins/store.mixin";
 import QueryMixin from "../mixins/query.mixin";
 import {
     type Vote,
-    type Person,
     InfoTabStatus,
     TabIndex,
     type PersonRole,
@@ -183,17 +182,7 @@ export default class StatisticPageComponent extends mixins(
     async getPersonList(role: PersonRole) {
         const persons = await this.getPeopleQuery(this.$props.userId, role);
 
-        const items = persons.flatMap((person) => {
-            if (person.name) {
-                const { filmography, img, ...rest } = person;
-                const personItem: Person = {
-                    ...rest,
-                    photo: img.photo.x2 || img.photo.x1,
-                };
-                return [personItem];
-            }
-            return [];
-        });
+        const items = persons.filter(person => person.name);
         this.setMaxPersonFilms(role, items.reduce((maximum, person) => Math.max(maximum, person.films.length), 1));
         this.setPeople(role, items);
     }

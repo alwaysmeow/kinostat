@@ -118,8 +118,7 @@ export default class PersonCardComponent extends mixins(StoreMixin, QueryMixin) 
         try {
             const person = await this.getPersonQuery(id, this.userId, role);
             if (!person || id !== this.selectedObjectId || role !== this.infoTabStatus) return;
-            const { filmography, img, ...rest } = person;
-            this.personDetails[role] = { ...rest, photo: img?.photo?.x2 || img?.photo?.x1 };
+            this.personDetails[role] = person;
         } catch (error) {
             console.error("Could not load person", error);
         }
@@ -206,7 +205,7 @@ export default class PersonCardComponent extends mixins(StoreMixin, QueryMixin) 
         color: var(--main-text-color)
 
     &:focus-visible
-        outline: 2px solid var(--kinopoisk-color)
+        outline: 2px solid var(--accent-color)
         outline-offset: 2px
 
     &.active

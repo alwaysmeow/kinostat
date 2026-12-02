@@ -29,22 +29,10 @@ export default class QueryMixin extends Vue {
         return rows.map((vote, num) => ({ ...vote, num }));
     }
 
-    async getActorsQuery(userId: string | number): Promise<Person[]> {
-        const URL = `api/actors?user_id=${userId}`;
-        const response = await fetch(URL);
-        return response.json();
-    }
-
     async getPeopleQuery(userId: string | number, role: PersonRole): Promise<Person[]> {
         const URL = `/api/people?user_id=${encodeURIComponent(String(userId))}&role=${role}`;
         const response = await fetch(URL);
         if (!response.ok) throw new Error(`Request ${URL} execution failed: ${response.status}`);
-        return response.json();
-    }
-
-    async getDirectorsQuery(userId: string | number): Promise<Person[]> {
-        const URL = `api/directors?user_id=${userId}`;
-        const response = await fetch(URL);
         return response.json();
     }
 

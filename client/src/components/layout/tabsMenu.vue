@@ -68,11 +68,11 @@ export default class StatisticPageComponent extends Vue {
     color: var(--secondary-text-color)
 
     &.inactive:hover
-        color: var(--kinopoisk-color)
+        color: var(--accent-color)
     
     &.active
         color: var(--main-text-color)
-        border-bottom-color: var(--kinopoisk-color)
+        border-bottom-color: var(--accent-color)
 
 @media (max-width: 720px)
     .tabs-list
