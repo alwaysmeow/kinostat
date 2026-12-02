@@ -30,6 +30,7 @@ export function createDatabase(filename = config.databasePath): AppDatabase {
       countries_json TEXT NOT NULL DEFAULT '[]',
       genres_json TEXT NOT NULL DEFAULT '[]',
       enriched_at TEXT,
+      awarddb_has_awards INTEGER CHECK(awarddb_has_awards IN (0, 1)),
       UNIQUE(tmdb_media_type, tmdb_id)
     );
 
@@ -62,6 +63,9 @@ export function createDatabase(filename = config.databasePath): AppDatabase {
   if (!filmColumns.some((column) => column.name === "tmdb_media_type")) {
     db.exec("ALTER TABLE films ADD COLUMN tmdb_media_type TEXT NOT NULL DEFAULT 'movie'");
   }
+  if (!filmColumns.some((column) => column.name === "awarddb_has_awards")) {
+    db.exec("ALTER TABLE films ADD COLUMN awarddb_has_awards INTEGER CHECK(awarddb_has_awards IN (0, 1))");
+  }
   migrateGlobalTmdbIdUniqueness(db);
   mergeDuplicateFilms(db);
   db.exec(`CREATE TABLE IF NOT EXISTS people (
@@ -87,8 +91,85 @@ export function createDatabase(filename = config.databasePath): AppDatabase {
   }
   migrateFilmPeopleSchema(db);
   migrateLegacyFilmPeople(db);
+  db.exec(`CREATE TABLE IF NOT EXISTS awarddb_entities (
+    entity_type TEXT NOT NULL CHECK(entity_type IN ('film', 'person')),
+    entity_id INTEGER NOT NULL,
+    awarddb_id TEXT,
+    source_url TEXT,
+    fetched_at INTEGER NOT NULL,
+    details_version INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (entity_type, entity_id)
+  );
+  CREATE TABLE IF NOT EXISTS awarddb_awards (
+    entity_type TEXT NOT NULL,
+    entity_id INTEGER NOT NULL,
+    award_id TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('win', 'award', 'nomination')),
+    organization TEXT NOT NULL,
+    category TEXT NOT NULL,
+    year INTEGER NOT NULL,
+    context TEXT,
+    PRIMARY KEY (entity_type, entity_id, award_id),
+    FOREIGN KEY (entity_type, entity_id) REFERENCES awarddb_entities(entity_type, entity_id) ON DELETE CASCADE
+  )`);
+  const entityColumns = db.prepare("PRAGMA table_info(awarddb_entities)").all() as Array<{ name: string }>;
+  if (!entityColumns.some((column) => column.name === "details_version")) {
+    db.exec("ALTER TABLE awarddb_entities ADD COLUMN details_version INTEGER NOT NULL DEFAULT 0");
+  }
+  const awardColumns = db.prepare("PRAGMA table_info(awarddb_awards)").all() as Array<{ name: string }>;
+  if (!awardColumns.some((column) => column.name === "context")) {
+    db.exec("ALTER TABLE awarddb_awards ADD COLUMN context TEXT");
+  }
+  db.exec(`CREATE TRIGGER IF NOT EXISTS films_awarddb_identity_changed
+    AFTER UPDATE OF tmdb_id, tmdb_media_type ON films
+    WHEN OLD.tmdb_id IS NOT NEW.tmdb_id OR OLD.tmdb_media_type IS NOT NEW.tmdb_media_type
+    BEGIN
+      DELETE FROM awarddb_entities WHERE entity_type = 'film' AND entity_id = NEW.id;
+      UPDATE films SET awarddb_has_awards = NULL WHERE id = NEW.id;
+    END;
+  CREATE TRIGGER IF NOT EXISTS films_awarddb_deleted
+    AFTER DELETE ON films
+    BEGIN
+      DELETE FROM awarddb_entities WHERE entity_type = 'film' AND entity_id = OLD.id;
+    END;
+  CREATE TRIGGER IF NOT EXISTS people_awarddb_deleted
+    AFTER DELETE ON people
+    BEGIN
+      DELETE FROM awarddb_entities WHERE entity_type = 'person' AND entity_id = OLD.id;
+    END`);
+  migrateAwardDbCache(db);
+  db.exec(`UPDATE films SET awarddb_has_awards = CASE
+    WHEN EXISTS (SELECT 1 FROM awarddb_awards a WHERE a.entity_type = 'film' AND a.entity_id = films.id) THEN 1
+    WHEN EXISTS (SELECT 1 FROM awarddb_entities e WHERE e.entity_type = 'film' AND e.entity_id = films.id AND e.awarddb_id IS NOT NULL) THEN 0
+    ELSE NULL END
+    WHERE EXISTS (SELECT 1 FROM awarddb_entities e WHERE e.entity_type = 'film' AND e.entity_id = films.id)`);
   applyStoredRatingDateOverrides(db);
   return db;
+}
+
+function migrateAwardDbCache(db: AppDatabase) {
+  const legacy = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'awarddb_cache'").get();
+  if (!legacy) return;
+  const rows = db.prepare("SELECT entity_type AS entityType, entity_id AS entityId, result_json AS resultJson, fetched_at AS fetchedAt FROM awarddb_cache").all() as Array<{
+    entityType: string; entityId: number; resultJson: string; fetchedAt: number;
+  }>;
+  const insertEntity = db.prepare(`INSERT OR IGNORE INTO awarddb_entities
+    (entity_type, entity_id, awarddb_id, source_url, fetched_at) VALUES (?, ?, NULL, ?, ?)`);
+  const insertAward = db.prepare(`INSERT OR IGNORE INTO awarddb_awards
+    (entity_type, entity_id, award_id, status, organization, category, year) VALUES (?, ?, ?, ?, ?, ?, ?)`);
+  db.transaction(() => {
+    for (const row of rows) {
+      let result: { url?: string | null; awards?: Array<{ id: string; status: string; organization: string; category: string; year: number }> };
+      try { result = JSON.parse(row.resultJson); } catch { continue; }
+      if (row.entityType !== "film" && row.entityType !== "person") continue;
+      insertEntity.run(row.entityType, row.entityId, result.url ?? null, row.fetchedAt);
+      for (const award of result.awards ?? []) {
+        if (!["win", "award", "nomination"].includes(award.status)) continue;
+        insertAward.run(row.entityType, row.entityId, award.id, award.status, award.organization, award.category, award.year);
+      }
+    }
+    db.exec("DROP TABLE awarddb_cache");
+  })();
 }
 
 function migrateFilmPeopleSchema(db: AppDatabase) {
@@ -184,15 +265,16 @@ function migrateGlobalTmdbIdUniqueness(db: AppDatabase) {
         countries_json TEXT NOT NULL DEFAULT '[]',
         genres_json TEXT NOT NULL DEFAULT '[]'${legacyDefinitions},
         enriched_at TEXT,
+        awarddb_has_awards INTEGER CHECK(awarddb_has_awards IN (0, 1)),
         UNIQUE(tmdb_media_type, tmdb_id)
       );
       INSERT INTO films_new (
         id, tmdb_id, tmdb_media_type, title, year, letterboxd_uri,
-        poster_base_url, countries_json, genres_json${legacyColumns}, enriched_at
+        poster_base_url, countries_json, genres_json${legacyColumns}, enriched_at, awarddb_has_awards
       )
       SELECT
         id, tmdb_id, tmdb_media_type, title, year, letterboxd_uri,
-        poster_base_url, countries_json, genres_json${legacyColumns}, enriched_at
+        poster_base_url, countries_json, genres_json${legacyColumns}, enriched_at, awarddb_has_awards
       FROM films;
       DROP TABLE films;
       ALTER TABLE films_new RENAME TO films;

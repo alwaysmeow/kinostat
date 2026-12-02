@@ -23,7 +23,10 @@
             </div>
             <ul>
                 <li v-for="award in selectedEntry.awards" :key="award.id">
-                    <span>{{ award.category }}</span>
+                    <span>
+                        <span class="award-summary-category">{{ award.category }}</span>
+                        <span v-if="showContext(award)" class="award-summary-context">{{ award.context }}</span>
+                    </span>
                     <span>{{ award.year || "" }}</span>
                 </li>
             </ul>
@@ -34,7 +37,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 
-type Award = { id: string; organization: string; status: "win" | "award" | "nomination"; category: string; year: number };
+type Award = { id: string; organization: string; status: "win" | "award" | "nomination"; category: string; year: number; context: string | null };
 
 const props = defineProps<{ type: "film" | "person"; id: number | null }>();
 const awards = ref<Award[]>([]);
@@ -52,6 +55,8 @@ const entries = computed(() => definitions.flatMap((definition) => {
     ]).filter((entry) => entry.awards.length > 0);
 }));
 const selectedEntry = computed(() => entries.value.find((entry) => entry.key === selectedKey.value) ?? null);
+const showContext = (award: Award) => Boolean(award.context) &&
+    (props.type === "person" || /\b(actor|actress|acting|performance|performer)\b/i.test(award.category));
 
 watch(() => [props.type, props.id] as const, async (_value, _oldValue, onCleanup) => {
     awards.value = [];
@@ -172,7 +177,14 @@ watch(() => [props.type, props.id] as const, async (_value, _oldValue, onCleanup
     font-size: 0.82rem
     line-height: 1.4
 
-.award-summary-details li span:last-child
+.award-summary-category, .award-summary-context
+    display: block
+
+.award-summary-context
+    margin-top: 0.15rem
+    color: var(--secondary-text-color)
+
+.award-summary-details li > span:last-child
     flex: 0 0 auto
     color: var(--secondary-text-color)
 </style>

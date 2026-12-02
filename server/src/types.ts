@@ -25,6 +25,7 @@ export interface FilmRow {
   countries_json: string;
   genres_json: string;
   enriched_at: string | null;
+  awarddb_has_awards: 0 | 1 | null;
 }
 
 export interface VoteRow extends FilmRow {

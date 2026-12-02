@@ -86,11 +86,11 @@ export function createApp(db: AppDatabase) {
   app.get("/api/awards", async (request, response) => {
     const query = awardsQuery.safeParse(request.query);
     if (!query.success) return response.status(400).json({ error: "valid type and id are necessary" });
-    if (!config.awarddbApiKey) return response.status(503).json({ error: "AwardDB is not configured" });
     try {
       const result = await awardDb.getAwards(query.data.type, query.data.id);
       return result ? response.json(result) : response.status(404).json({ error: "entity not found" });
     } catch (error) {
+      if (!config.awarddbApiKey) return response.status(503).json({ error: "AwardDB is not configured" });
       console.error("AwardDB request failed", error);
       return response.status(502).json({ error: "Awards are temporarily unavailable" });
     }
