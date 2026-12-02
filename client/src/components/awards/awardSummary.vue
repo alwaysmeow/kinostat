@@ -17,19 +17,34 @@
             </div>
         </div>
         <div v-if="selectedEntry" class="award-summary-details">
-            <div class="award-summary-details-heading">
+            <div v-if="props.type === 'person'" class="award-summary-details-heading">
                 <strong>{{ selectedEntry.organization }}</strong>
                 <span>{{ selectedEntry.kind === "win" ? "Winner" : "Nominee" }}</span>
             </div>
-            <ul>
-                <li v-for="award in selectedEntry.awards" :key="award.id">
-                    <span>
+            <div v-for="group in selectedYearGroups" :key="group.year" class="award-summary-year-group">
+                <div v-if="props.type === 'film'" class="award-summary-details-heading">
+                    <strong>{{ selectedEntry.organization }}<span v-if="group.year"> · {{ group.year }}</span></strong>
+                    <span>{{ selectedEntry.kind === "win" ? "Winner" : "Nominee" }}</span>
+                </div>
+                <template v-if="props.type === 'person'">
+                    <h4 v-if="group.films.length === 1">
+                        {{ group.year || "Year unknown" }}<span v-if="group.films[0].title"> · {{ group.films[0].title }}</span>
+                    </h4>
+                    <h4 v-else>{{ group.year || "Year unknown" }}</h4>
+                    <div v-for="film in group.films" :key="film.title" class="award-summary-film-group">
+                        <h5 v-if="group.films.length > 1">{{ film.title || "Film unknown" }}</h5>
+                        <ul>
+                            <li v-for="award in film.awards" :key="award.id">{{ award.category }}</li>
+                        </ul>
+                    </div>
+                </template>
+                <ul v-else>
+                    <li v-for="award in group.awards" :key="award.id">
                         <span class="award-summary-category">{{ award.category }}</span>
                         <span v-if="showContext(award)" class="award-summary-context">{{ award.context }}</span>
-                    </span>
-                    <span>{{ award.year || "" }}</span>
-                </li>
-            </ul>
+                    </li>
+                </ul>
+            </div>
         </div>
     </section>
 </template>
@@ -55,6 +70,24 @@ const entries = computed(() => definitions.flatMap((definition) => {
     ]).filter((entry) => entry.awards.length > 0);
 }));
 const selectedEntry = computed(() => entries.value.find((entry) => entry.key === selectedKey.value) ?? null);
+const selectedYearGroups = computed(() => {
+    const groups = new Map<number, Award[]>();
+    for (const award of selectedEntry.value?.awards ?? []) {
+        const group = groups.get(award.year) ?? [];
+        group.push(award);
+        groups.set(award.year, group);
+    }
+    return [...groups].sort(([left], [right]) => right - left).map(([year, groupedAwards]) => {
+        const films = new Map<string, Award[]>();
+        for (const award of groupedAwards) {
+            const title = award.context ?? "";
+            const filmAwards = films.get(title) ?? [];
+            filmAwards.push(award);
+            films.set(title, filmAwards);
+        }
+        return { year, awards: groupedAwards, films: [...films].map(([title, filmAwards]) => ({ title, awards: filmAwards })) };
+    });
+});
 const showContext = (award: Award) => Boolean(award.context) &&
     (props.type === "person" || /\b(actor|actress|acting|performance|performer)\b/i.test(award.category));
 
@@ -170,10 +203,24 @@ watch(() => [props.type, props.id, props.userId] as const, async (_value, _oldVa
     padding: 0
     list-style: none
 
+.award-summary-year-group + .award-summary-year-group
+    margin-top: 1rem
+
+.award-summary-year-group h4
+    margin: 0 0 0.5rem
+    color: var(--secondary-text-color)
+    font-size: 0.78rem
+    font-weight: 500
+
+.award-summary-film-group + .award-summary-film-group
+    margin-top: 0.65rem
+
+.award-summary-film-group h5
+    margin: 0 0 0.3rem
+    font-size: 0.82rem
+    font-weight: 500
+
 .award-summary-details li
-    display: flex
-    justify-content: space-between
-    gap: 0.75rem
     color: var(--main-text-color)
     font-size: 0.82rem
     line-height: 1.4
@@ -185,7 +232,4 @@ watch(() => [props.type, props.id, props.userId] as const, async (_value, _oldVa
     margin-top: 0.15rem
     color: var(--secondary-text-color)
 
-.award-summary-details li > span:last-child
-    flex: 0 0 auto
-    color: var(--secondary-text-color)
 </style>
