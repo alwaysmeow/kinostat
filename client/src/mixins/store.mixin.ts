@@ -2,7 +2,6 @@ import { Vue } from "vue-class-component";
 import useStatistic from "../store/statistic";
 import {
     type Vote,
-    type Film,
     type Person,
     InfoTabStatus,
     type PersonRole,
@@ -26,11 +25,6 @@ export default class StoreMixin extends Vue {
         return store.votes;
     }
 
-    get films(): Film[] {
-        const store = useStatistic();
-        return store.films;
-    }
-
     get actors(): Person[] {
         return useStatistic().people.actor;
     }
@@ -51,10 +45,6 @@ export default class StoreMixin extends Vue {
         useStatistic().setPeople(role, people);
     }
 
-    addPerson(role: PersonRole, person: Person): void {
-        useStatistic().addPerson(role, person);
-    }
-
     get countries() {
         const store = useStatistic();
         return store.countries;
@@ -70,26 +60,12 @@ export default class StoreMixin extends Vue {
         store.setVotes(data);
     }
 
-    addFilm(film: Film): void {
-        const store = useStatistic();
-        store.addFilm(film);
-    }
-
-    setFilms(films: Film[]): void {
-        useStatistic().setFilms(films);
-    }
-
     setActors(actors: Person[]): void {
         useStatistic().setPeople("actor", actors);
     }
 
     setDirectors(directors: Person[]): void {
         useStatistic().setPeople("director", directors);
-    }
-
-    getFilm(id: number): Film | undefined {
-        const store = useStatistic();
-        return store.films.find((film) => film.id === id);
     }
 
     setPersonAttributes(
@@ -109,20 +85,12 @@ export default class StoreMixin extends Vue {
         }
     }
 
-    addDirector(director: Person): void {
-        this.addPerson("director", director);
-    }
-
     getDirector(id: number): Person | undefined {
         return this.getPersonByRole("director", id);
     }
 
     setDirectorAttributes(id: number, attributes: Partial<Person>): void {
         this.setPersonAttributes("director", id, attributes);
-    }
-
-    addActor(actor: Person): void {
-        this.addPerson("actor", actor);
     }
 
     getActor(id: number): Person | undefined {

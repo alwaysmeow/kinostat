@@ -8,10 +8,10 @@
         @keydown.space.prevent="onClick"
     >
         <span class="contribution-title">
-            {{ film.title }}
+            {{ film?.title }}
         </span>
         <span class="contribution-vote-value">
-            {{ film.value }}
+            {{ film?.value }}
         </span>
     </div>
 </template>
@@ -35,16 +35,11 @@ export default class FilmContributionItemComponent extends mixins(StoreMixin) {
     declare $props: PropsType;
 
     get film() {
-        const vote = this.votes.find(vote => vote.filmId === this.$props.id);
-        const film = this.films.find(film => film.id === this.$props.id);
-        return {
-            ...vote,
-            ...film,
-        }
+        return this.votes.find(vote => vote.filmId === this.$props.id);
     }
 
     get cssValueClass(): string {
-        return `vote-value-${this.film.value}`;
+        return `vote-value-${this.film?.value}`;
     }
 
     onClick() {

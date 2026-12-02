@@ -45,7 +45,7 @@
 import { mixins, Options } from "vue-class-component";
 import StoreMixin from "../../mixins/store.mixin";
 import QueryMixin from "../../mixins/query.mixin";
-import { InfoTabStatus, PERSON_ROLES, type PersonRole } from "../../common/types";
+import { InfoTabStatus, PERSON_ROLES, type Person, type PersonRole } from "../../common/types";
 
 @Options({
     watch: {
@@ -54,6 +54,7 @@ import { InfoTabStatus, PERSON_ROLES, type PersonRole } from "../../common/types
     },
 })
 export default class PersonCardComponent extends mixins(StoreMixin, QueryMixin) {
+    personDetails: Partial<Record<PersonRole, Person>> = {};
     availableRoles: PersonRole[] = [];
     roleLabels: Record<PersonRole, string> = {
         actor: "Actor",
@@ -76,6 +77,7 @@ export default class PersonCardComponent extends mixins(StoreMixin, QueryMixin) 
     }
 
     loadCard(id: number | null) {
+        this.personDetails = {};
         void this.loadPerson(id);
         void this.loadRoles(id);
     }
@@ -112,12 +114,12 @@ export default class PersonCardComponent extends mixins(StoreMixin, QueryMixin) 
         if (!id || !this.userId) return;
         const role = this.infoTabStatus as PersonRole;
         const cached = this.getPersonByRole(role, id);
-        if (cached?.films?.length) return;
+        if (cached?.films?.length || this.personDetails[role]?.id === id) return;
         try {
             const person = await this.getPersonQuery(id, this.userId, role);
             if (!person || id !== this.selectedObjectId || role !== this.infoTabStatus) return;
             const { filmography, img, ...rest } = person;
-            this.addPerson(role, { ...rest, photo: img?.photo?.x2 || img?.photo?.x1 });
+            this.personDetails[role] = { ...rest, photo: img?.photo?.x2 || img?.photo?.x1 };
         } catch (error) {
             console.error("Could not load person", error);
         }
@@ -126,14 +128,19 @@ export default class PersonCardComponent extends mixins(StoreMixin, QueryMixin) 
     get person() {
         const personId = this.selectedObjectId;
         if (!personId) return null;
-        return this.getPersonByRole(this.infoTabStatus as PersonRole, personId) ?? null;
+        return this.getCardPerson(this.currentRole, personId) ?? null;
+    }
+
+    getCardPerson(role: PersonRole, id: number) {
+        const details = this.personDetails[role];
+        return details?.id === id ? details : this.getPersonByRole(role, id);
     }
 
     get fallbackPerson() {
         const personId = this.selectedObjectId;
         if (!personId) return null;
         for (const role of this.availableRoles) {
-            const person = this.getPersonByRole(role, personId);
+            const person = this.getCardPerson(role, personId);
             if (person) return person;
         }
         return null;

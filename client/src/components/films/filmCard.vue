@@ -76,7 +76,7 @@
 import { mixins, Options } from "vue-class-component";
 import StoreMixin from "../../mixins/store.mixin";
 import QueryMixin from "../../mixins/query.mixin";
-import { InfoTabStatus, type FilmPersonSummary, type PersonRole } from "../../common/types";
+import { InfoTabStatus, type Film, type FilmPersonSummary, type PersonRole } from "../../common/types";
 
 @Options({
     watch: {
@@ -87,6 +87,8 @@ import { InfoTabStatus, type FilmPersonSummary, type PersonRole } from "../../co
     },
 })
 export default class FilmCardComponent extends mixins(StoreMixin, QueryMixin) {
+    filmDetails: Film | null = null;
+    filmRequest = 0;
     awardsLoading = false;
     posterExpanded = false;
     thumbnailHidden = false;
@@ -102,28 +104,30 @@ export default class FilmCardComponent extends mixins(StoreMixin, QueryMixin) {
     }
 
     beforeUnmount() {
+        this.filmRequest++;
         window.removeEventListener("keydown", this.onPosterKeydown);
     }
 
     async loadFilm(id: number | null) {
+        const request = ++this.filmRequest;
+        this.filmDetails = null;
         this.awardsLoading = Boolean(id);
         if (!id) return;
         try {
             const film = await this.getFilmQuery(id);
-            if (!film || id !== this.selectedObjectId) return;
-            this.addFilm(film);
+            if (!film || request !== this.filmRequest || id !== this.selectedObjectId) return;
+            this.filmDetails = film;
             if (film.awards?.refreshDue) {
-                const stored = this.getFilm(id);
                 const response = await fetch(`/api/films/${id}/awards/refresh`, { method: "POST", signal: AbortSignal.timeout(10000) });
                 if (response.ok) {
                     const awards = await response.json();
-                    if (awards && this.getFilm(id) === stored) this.addFilm({ ...film, awards });
+                    if (awards && request === this.filmRequest) this.filmDetails = { ...film, awards };
                 }
             }
         } catch (error) {
             console.error("Could not load film", error);
         } finally {
-            if (id === this.selectedObjectId) this.awardsLoading = false;
+            if (request === this.filmRequest) this.awardsLoading = false;
         }
     }
 
@@ -131,7 +135,7 @@ export default class FilmCardComponent extends mixins(StoreMixin, QueryMixin) {
         const filmId = this.selectedObjectId;
         return {
             ...this.votes.find((vote) => vote.filmId === filmId),
-            ...this.films.find((film) => film.id === filmId),
+            ...(this.filmDetails?.id === filmId ? this.filmDetails : null),
         };
     }
 
