@@ -21,7 +21,7 @@ const personObjectQuery = z.object({
 });
 const peopleQuery = userQuery.extend({ role: z.enum(PERSON_ROLES) });
 const personRolesQuery = userQuery.extend({ id: z.coerce.number().int().positive() });
-const awardsQuery = z.object({ type: z.enum(["film", "person"]), id: z.coerce.number().int().positive() });
+const awardsQuery = z.object({ type: z.enum(["film", "person"]), id: z.coerce.number().int().positive(), user_id: z.string().min(1).optional() });
 
 export function createApp(db: AppDatabase) {
   const app = express();
@@ -86,8 +86,9 @@ export function createApp(db: AppDatabase) {
   app.get("/api/awards", async (request, response) => {
     const query = awardsQuery.safeParse(request.query);
     if (!query.success) return response.status(400).json({ error: "valid type and id are necessary" });
+    if (query.data.type === "person" && !query.data.user_id) return response.status(400).json({ error: "user_id is necessary for person awards" });
     try {
-      const result = await awardDb.getAwards(query.data.type, query.data.id);
+      const result = await awardDb.getAwards(query.data.type, query.data.id, query.data.user_id);
       return result ? response.json(result) : response.status(404).json({ error: "entity not found" });
     } catch (error) {
       if (!config.awarddbApiKey) return response.status(503).json({ error: "AwardDB is not configured" });

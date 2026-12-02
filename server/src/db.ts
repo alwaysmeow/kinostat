@@ -109,6 +109,8 @@ export function createDatabase(filename = config.databasePath): AppDatabase {
     category TEXT NOT NULL,
     year INTEGER NOT NULL,
     context TEXT,
+    work_ids_json TEXT NOT NULL DEFAULT '[]',
+    work_refs_json TEXT NOT NULL DEFAULT '[]',
     PRIMARY KEY (entity_type, entity_id, award_id),
     FOREIGN KEY (entity_type, entity_id) REFERENCES awarddb_entities(entity_type, entity_id) ON DELETE CASCADE
   )`);
@@ -120,6 +122,18 @@ export function createDatabase(filename = config.databasePath): AppDatabase {
   if (!awardColumns.some((column) => column.name === "context")) {
     db.exec("ALTER TABLE awarddb_awards ADD COLUMN context TEXT");
   }
+  if (!awardColumns.some((column) => column.name === "work_ids_json")) {
+    db.exec("ALTER TABLE awarddb_awards ADD COLUMN work_ids_json TEXT NOT NULL DEFAULT '[]'");
+  }
+  if (!awardColumns.some((column) => column.name === "work_refs_json")) {
+    db.exec("ALTER TABLE awarddb_awards ADD COLUMN work_refs_json TEXT NOT NULL DEFAULT '[]'");
+  }
+  db.exec(`CREATE TABLE IF NOT EXISTS awarddb_work_matches (
+    awarddb_work_id TEXT PRIMARY KEY,
+    tmdb_id INTEGER,
+    tmdb_media_type TEXT CHECK(tmdb_media_type IN ('movie', 'tv')),
+    checked_at INTEGER NOT NULL
+  )`);
   db.exec(`CREATE TRIGGER IF NOT EXISTS films_awarddb_identity_changed
     AFTER UPDATE OF tmdb_id, tmdb_media_type ON films
     WHEN OLD.tmdb_id IS NOT NEW.tmdb_id OR OLD.tmdb_media_type IS NOT NEW.tmdb_media_type

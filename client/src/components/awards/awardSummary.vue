@@ -39,7 +39,7 @@ import { computed, ref, watch } from "vue";
 
 type Award = { id: string; organization: string; status: "win" | "award" | "nomination"; category: string; year: number; context: string | null };
 
-const props = defineProps<{ type: "film" | "person"; id: number | null }>();
+const props = defineProps<{ type: "film" | "person"; id: number | null; userId?: string | number }>();
 const awards = ref<Award[]>([]);
 const selectedKey = ref<string | null>(null);
 const definitions = [
@@ -58,14 +58,15 @@ const selectedEntry = computed(() => entries.value.find((entry) => entry.key ===
 const showContext = (award: Award) => Boolean(award.context) &&
     (props.type === "person" || /\b(actor|actress|acting|performance|performer)\b/i.test(award.category));
 
-watch(() => [props.type, props.id] as const, async (_value, _oldValue, onCleanup) => {
+watch(() => [props.type, props.id, props.userId] as const, async (_value, _oldValue, onCleanup) => {
     awards.value = [];
     selectedKey.value = null;
-    if (!props.id) return;
+    if (!props.id || (props.type === "person" && !props.userId)) return;
     const controller = new AbortController();
     onCleanup(() => controller.abort());
     try {
-        const response = await fetch(`/api/awards?type=${props.type}&id=${props.id}`, { signal: controller.signal });
+        const userQuery = props.type === "person" ? `&user_id=${encodeURIComponent(String(props.userId))}` : "";
+        const response = await fetch(`/api/awards?type=${props.type}&id=${props.id}${userQuery}`, { signal: controller.signal });
         if (!response.ok) return;
         const result = await response.json() as { awards: Award[] };
         if (!controller.signal.aborted) awards.value = result.awards;

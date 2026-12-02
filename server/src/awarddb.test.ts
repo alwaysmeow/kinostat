@@ -138,7 +138,7 @@ test("legacy awards refresh through their saved AwardDB URL", async () => {
     const service = new AwardDbService(db, "test-key");
     assert.equal((await service.getAwards("film", 1))?.awards[0]?.context, "Test Actor");
     assert.ok(calls[0]?.includes("/works/milk-2"));
-    assert.equal(value(db, "SELECT details_version AS value FROM awarddb_entities WHERE entity_id = 1"), 3);
+    assert.equal(value(db, "SELECT details_version AS value FROM awarddb_entities WHERE entity_id = 1"), 5);
     assert.equal(value(db, "SELECT context AS value FROM awarddb_awards WHERE entity_id = 1"), "Test Actor");
   } finally { db.close(); }
 });
@@ -161,7 +161,7 @@ test("person awards marked by the old context parser are refreshed", async () =>
     const result = await new AwardDbService(db, "test-key").getAwards("person", 525);
     assert.equal(result?.awards[0]?.context, "Oppenheimer");
     assert.ok(calls[0]?.includes("/people/p-9jx"));
-    assert.equal(value(db, "SELECT details_version AS value FROM awarddb_entities WHERE entity_id = 525"), 3);
+    assert.equal(value(db, "SELECT details_version AS value FROM awarddb_entities WHERE entity_id = 525"), 5);
     assert.equal(value(db, "SELECT context AS value FROM awarddb_awards WHERE entity_id = 525"), "Oppenheimer");
   } finally { db.close(); }
 });
@@ -178,5 +178,47 @@ test("shared awards show only the work linked to the selected recipient", async 
             recipients: [{ person_id: "p-4rz", kind: "person", work_id: "w-1" }, { person_id: "p-other", kind: "person", work_id: "w-2" }] }] } } }), { status: 200 });
     const result = await new AwardDbService(db, "test-key").getAwards("person", 4762);
     assert.equal(result?.awards[0]?.context, "Punch-Drunk Love");
+  } finally { db.close(); }
+});
+
+test("person awards follow the current user's rated films", async () => {
+  const db = createDatabase(":memory:");
+  try {
+    db.prepare("INSERT INTO people (id, name) VALUES (?, ?)").run(525, "Christopher Nolan");
+    insertFilm(db, 1, 2010, 100);
+    insertFilm(db, 2, 2020, 200);
+    db.prepare("INSERT INTO users (id, username) VALUES (?, ?)").run("a", "a");
+    db.prepare("INSERT INTO users (id, username) VALUES (?, ?)").run("b", "b");
+    db.prepare("INSERT INTO ratings (user_id, film_id, value) VALUES (?, ?, ?)").run("a", 1, 8);
+    db.prepare("INSERT INTO ratings (user_id, film_id, value) VALUES (?, ?, ?)").run("b", 2, 7);
+    const calls: string[] = [];
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      calls.push(url);
+      let body: object;
+      if (url.includes("/search?")) body = { data: [{ public_id: "p-nolan", scope_type: "person", title: "Christopher Nolan" }] };
+      else if (url.includes("/people/p-nolan")) body = {
+        person: { id: "p-nolan", kind: "person", identifiers: [{ id_type: "tmdb", status: "verified", value: "525" }] },
+        recognition: { personal: { units: [
+          { id: "g-one", status: "win", org_id: "oscars", category: { display_name: "Directing" }, works: [{ work_id: "w-one", display_title: "Rated Film" }] },
+          { id: "g-two", status: "nomination", org_id: "oscars", category: { display_name: "Directing" }, works: [{ work_id: "w-two", display_title: "Other Film" }] },
+          { id: "g-shared", status: "award", org_id: "cannes", category: { display_name: "Special Award" }, works: [{ work_id: "w-one", display_title: "Rated Film" }, { work_id: "w-two", display_title: "Other Film" }] },
+        ] } },
+      };
+      else body = { work: { id: url.includes("w-one") ? "w-one" : "w-two", type: "film", identifiers: [{ id_type: "tmdb", status: "verified", value: url.includes("w-one") ? "100" : "200" }] } };
+      return new Response(JSON.stringify(body), { status: 200 });
+    };
+    const service = new AwardDbService(db, "test-key");
+    const awardsA = (await service.getAwards("person", 525, "a"))?.awards;
+    assert.deepEqual(awardsA?.map((award) => award.id), ["g-one", "g-shared"]);
+    assert.equal(awardsA?.find((award) => award.id === "g-shared")?.context, "Rated Film");
+    const workRequests = calls.filter((url) => url.includes("/works/"));
+    assert.equal(workRequests.length, 2);
+    const awardsB = (await service.getAwards("person", 525, "b"))?.awards;
+    assert.deepEqual(awardsB?.map((award) => award.id), ["g-two", "g-shared"]);
+    assert.equal(awardsB?.find((award) => award.id === "g-shared")?.context, "Other Film");
+    assert.equal(calls.filter((url) => url.includes("/works/")).length, 2);
+    db.prepare("DELETE FROM ratings WHERE user_id = ? AND film_id = ?").run("a", 1);
+    assert.deepEqual((await service.getAwards("person", 525, "a"))?.awards, []);
   } finally { db.close(); }
 });

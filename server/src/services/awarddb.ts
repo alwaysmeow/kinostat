@@ -14,6 +14,8 @@ export interface Award {
   category: string;
   year: number;
   context: string | null;
+  workIds: string[];
+  workRefs: Array<{ id: string; title: string }>;
 }
 
 export interface AwardsResult {
@@ -65,6 +67,9 @@ function awardFromUnit(unit: RecognitionUnit, type: EntityType, personId?: strin
   const names = type === "person"
     ? (unit.works ?? []).filter((work) => recipientWorkIds.size === 0 || (work.work_id && recipientWorkIds.has(work.work_id))).map((work) => work.display_title || work.title)
     : (unit.recipients ?? []).filter((recipient) => recipient.kind === "person").map((recipient) => recipient.display_name || recipient.name);
+  const works = (unit.works ?? []).filter((work) => type !== "person" || recipientWorkIds.size === 0 || (work.work_id && recipientWorkIds.has(work.work_id)));
+  const workRefs = works.filter((work) => work.work_id && (work.display_title || work.title))
+    .map((work) => ({ id: work.work_id as string, title: (work.display_title || work.title) as string }));
   return {
     id: unit.id,
     status: unit.status,
@@ -72,6 +77,8 @@ function awardFromUnit(unit: RecognitionUnit, type: EntityType, personId?: strin
     category: unit.category?.display_name || unit.category?.name_exact || "Award",
     year: unit.event?.event_year ?? 0,
     context: [...new Set(names.filter((name): name is string => Boolean(name)))].join(", ") || null,
+    workIds: [...new Set(works.map((work) => work.work_id).filter((id): id is string => Boolean(id)))],
+    workRefs,
   };
 }
 
@@ -80,7 +87,49 @@ export class AwardDbService {
 
   constructor(private readonly db: AppDatabase, private readonly apiKey = config.awarddbApiKey) {}
 
-  async getAwards(type: EntityType, id: number): Promise<AwardsResult | null> {
+  async getAwards(type: EntityType, id: number, userId?: string): Promise<AwardsResult | null> {
+    const result = await this.getRawAwards(type, id);
+    if (!result || type !== "person" || !userId) return result;
+    return { ...result, awards: await this.filterRatedPersonAwards(result.awards, userId) };
+  }
+
+  private async filterRatedPersonAwards(awards: Award[], userId: string): Promise<Award[]> {
+    const workIds = [...new Set(awards.flatMap((award) => award.workIds))];
+    const rated = new Set<string>();
+    const ratedByAwardId = this.db.prepare(`SELECT e.awarddb_id AS id FROM awarddb_entities e
+      JOIN ratings r ON r.film_id = e.entity_id
+      WHERE e.entity_type = 'film' AND e.awarddb_id IS NOT NULL AND r.user_id = ?`)
+      .all(userId) as Array<{ id: string }>;
+    for (const row of ratedByAwardId) rated.add(row.id);
+    const matchingRating = this.db.prepare(`SELECT 1 FROM ratings r JOIN films f ON f.id = r.film_id
+      WHERE r.user_id = ? AND f.tmdb_media_type = ? AND f.tmdb_id = ? LIMIT 1`);
+    const cachedMatch = this.db.prepare("SELECT tmdb_id AS tmdbId, tmdb_media_type AS mediaType FROM awarddb_work_matches WHERE awarddb_work_id = ?");
+    const saveMatch = this.db.prepare(`INSERT INTO awarddb_work_matches (awarddb_work_id, tmdb_id, tmdb_media_type, checked_at)
+      VALUES (?, ?, ?, ?) ON CONFLICT(awarddb_work_id) DO UPDATE SET
+      tmdb_id = excluded.tmdb_id, tmdb_media_type = excluded.tmdb_media_type, checked_at = excluded.checked_at`);
+    for (let index = 0; index < workIds.length; index += 4) {
+      await Promise.all(workIds.slice(index, index + 4).map(async (workId) => {
+        if (rated.has(workId)) return;
+        let match = cachedMatch.get(workId) as { tmdbId: number | null; mediaType: "movie" | "tv" | null } | undefined;
+        if (!match && this.apiKey) {
+          try {
+            const detail = await this.request<Detail>(`/works/${encodeURIComponent(workId)}`);
+            const work = detail.work;
+            const identifier = work?.identifiers?.find((item) => item.id_type === "tmdb" && item.status === "verified");
+            match = { tmdbId: identifier ? Number(identifier.value) : null, mediaType: work?.type === "film" ? "movie" : work?.type === "series" ? "tv" : null };
+            saveMatch.run(workId, match.tmdbId, match.mediaType, Date.now());
+          } catch { return; }
+        }
+        if (match?.tmdbId && match.mediaType && matchingRating.get(userId, match.mediaType, match.tmdbId)) rated.add(workId);
+      }));
+    }
+    return awards.filter((award) => award.workIds.some((workId) => rated.has(workId)))
+      .map((award) => ({ ...award, context: award.workRefs.length
+        ? [...new Set(award.workRefs.filter((work) => rated.has(work.id)).map((work) => work.title))].join(", ") || null
+        : award.context }));
+  }
+
+  private async getRawAwards(type: EntityType, id: number): Promise<AwardsResult | null> {
     const entity = type === "film"
       ? this.db.prepare("SELECT title AS name, tmdb_id AS tmdbId, tmdb_media_type AS mediaType, year FROM films WHERE id = ?").get(id) as { name: string; tmdbId: number | null; mediaType: "movie" | "tv"; year: number } | undefined
       : this.db.prepare("SELECT name, id AS tmdbId FROM people WHERE id = ?").get(id) as { name: string; tmdbId: number } | undefined;
@@ -90,14 +139,15 @@ export class AwardDbService {
       .get(type, id) as { awardDbId: string | null; url: string | null; detailsVersion: number } | undefined;
     let cachedResult: AwardsResult | null = null;
     if (cached) {
-      const awards = this.db.prepare(`SELECT award_id AS id, status, organization, category, year, context
+      const rows = this.db.prepare(`SELECT award_id AS id, status, organization, category, year, context, work_ids_json AS workIdsJson, work_refs_json AS workRefsJson
         FROM awarddb_awards WHERE entity_type = ? AND entity_id = ?
-        ORDER BY year DESC, organization, category`).all(type, id) as Award[];
+        ORDER BY year DESC, organization, category`).all(type, id) as Array<Omit<Award, "workIds" | "workRefs"> & { workIdsJson: string; workRefsJson: string }>;
+      const awards = rows.map(({ workIdsJson, workRefsJson, ...award }) => ({ ...award, workIds: JSON.parse(workIdsJson) as string[], workRefs: JSON.parse(workRefsJson) as Award["workRefs"] }));
       cachedResult = { source: "AwardDB", awardDbId: cached.awardDbId, url: cached.url, awards };
       const overrideId = type === "film" && "mediaType" in entity && entity.mediaType === "movie" && entity.tmdbId
         ? awardDbWorkOverrides[entity.tmdbId] : undefined;
       // Only retry an earlier empty result when a new manual match is available.
-      if (!recentFilm && cached.detailsVersion >= 3 && (awards.length || !overrideId || cached.awardDbId === overrideId)) {
+      if (!recentFilm && cached.detailsVersion >= 5 && (awards.length || !overrideId || cached.awardDbId === overrideId)) {
         return cachedResult;
       }
     }
@@ -123,16 +173,16 @@ export class AwardDbService {
       if (!result.awardDbId && cachedResult?.awards.length) return cachedResult;
       this.db.transaction(() => {
         this.db.prepare(`INSERT INTO awarddb_entities (entity_type, entity_id, awarddb_id, source_url, fetched_at, details_version)
-          VALUES (?, ?, ?, ?, ?, 3) ON CONFLICT(entity_type, entity_id) DO UPDATE SET
+          VALUES (?, ?, ?, ?, ?, 5) ON CONFLICT(entity_type, entity_id) DO UPDATE SET
           awarddb_id = excluded.awarddb_id, source_url = excluded.source_url, fetched_at = excluded.fetched_at,
           details_version = excluded.details_version`)
           .run(type, id, result.awardDbId, result.url, Date.now());
         this.db.prepare("DELETE FROM awarddb_awards WHERE entity_type = ? AND entity_id = ?").run(type, id);
         const insert = this.db.prepare(`INSERT INTO awarddb_awards
-          (entity_type, entity_id, award_id, status, organization, category, year, context)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
+          (entity_type, entity_id, award_id, status, organization, category, year, context, work_ids_json, work_refs_json)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
         for (const award of result.awards) {
-          insert.run(type, id, award.id, award.status, award.organization, award.category, award.year, award.context);
+          insert.run(type, id, award.id, award.status, award.organization, award.category, award.year, award.context, JSON.stringify(award.workIds), JSON.stringify(award.workRefs));
         }
         if (type === "film") {
           this.db.prepare("UPDATE films SET awarddb_has_awards = ? WHERE id = ?")
