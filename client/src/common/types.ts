@@ -87,6 +87,7 @@ export enum TabIndex {
     Genres = 3,
     Years = 4,
     Awards = 5,
+    Achievements = 6,
 };
 
 export interface iFilters {

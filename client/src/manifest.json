@@ -20,5 +20,6 @@
     "genres-tab": "insights/genresTab",
     "years-tab": "insights/yearsTab",
     "award-summary": "awards/awardSummary",
-    "awards-tab": "awards/awardsTab"
+    "awards-tab": "awards/awardsTab",
+    "achievements-tab": "achievements/achievementsTab"
 }

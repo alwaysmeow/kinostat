@@ -8,6 +8,7 @@ import { config } from "./config.js";
 import { syncLetterboxd } from "./services/letterboxd-sync.js";
 import { importLetterboxd } from "./services/letterboxd-import.js";
 import { LibraryService } from "./services/library.js";
+import { getAchievements } from "./services/achievements.js";
 import { AwardDbService } from "./services/awarddb.js";
 import { AwardEventsService } from "./services/award-events.js";
 import { PERSON_ROLES } from "./types.js";
@@ -77,6 +78,7 @@ export function createApp(db: AppDatabase) {
   });
 
   app.get("/api/users/:userId/ratings", (req, res) => res.json(library.getRatings(req.params.userId)));
+  app.get("/api/users/:userId/achievements", (req, res) => res.json(getAchievements(db, req.params.userId)));
 
   app.get("/api/films/:id", (req, res) => {
     const id = Number(req.params.id);

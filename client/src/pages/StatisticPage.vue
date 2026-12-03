@@ -23,6 +23,7 @@
             <genres-tab v-if="isTab(TabIndex.Genres)"/>
             <years-tab v-if="isTab(TabIndex.Years)"/>
             <awards-tab v-if="isTab(TabIndex.Awards)" :user-id="userId"/>
+            <achievements-tab v-if="isTab(TabIndex.Achievements)" :user-id="userId"/>
         </div>
 
         <div
@@ -103,6 +104,7 @@ class StatisticPageComponent extends mixins(
         "Genres",
         "Years",
         "Awards",
+        "Achievements",
     ];
     peopleProfessions = [
         { id: "directors", title: "Directors", role: "director" as PersonRole },
