@@ -2,6 +2,7 @@
 // The TMDB ID was checked against the 1958 Palme d'or record (AwardDB w-3qb).
 export const awardDbWorkOverrides: Readonly<Record<number, string>> = {
   38360: "w-3qb", // The Cranes Are Flying (1957)
+  670: "w-4hc", // Oldboy (2003), listed as Old Boy with verified TMDB ID
 };
 
 // AwardDB's Cannes records use transliterated names and do not have verified TMDB person IDs.

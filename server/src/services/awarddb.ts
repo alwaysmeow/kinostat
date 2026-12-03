@@ -97,14 +97,16 @@ export class AwardDbService {
   constructor(private readonly db: AppDatabase, private readonly apiKey = config.awarddbApiKey) {}
 
   filmSnapshot(id: number) {
-    const film = this.db.prepare("SELECT year, tmdb_id FROM films WHERE id = ?").get(id) as { year: number; tmdb_id: number | null } | undefined;
+    const film = this.db.prepare("SELECT year, tmdb_id, tmdb_media_type FROM films WHERE id = ?").get(id) as { year: number; tmdb_id: number | null; tmdb_media_type: string } | undefined;
     if (!film) return null;
     const cache = this.db.prepare("SELECT fetched_at, awarddb_id FROM awarddb_entities WHERE entity_type = 'film' AND entity_id = ?")
       .get(id) as { fetched_at: number; awarddb_id: string | null } | undefined;
     const items = this.db.prepare(`SELECT award_id AS id, status, organization, category, year, context
       FROM awarddb_awards WHERE entity_type = 'film' AND entity_id = ? ORDER BY year DESC, organization, category`).all(id);
     const recent = film.year >= new Date().getUTCFullYear() - 1;
-    const refreshDue = Boolean(this.apiKey && film.tmdb_id && (!cache || (recent && Date.now() - cache.fetched_at >= 86400000)));
+    const overrideId = film.tmdb_media_type === "movie" && film.tmdb_id ? awardDbWorkOverrides[film.tmdb_id] : undefined;
+    const mappingChanged = overrideId !== undefined && cache?.awarddb_id !== overrideId;
+    const refreshDue = Boolean(this.apiKey && film.tmdb_id && (!cache || mappingChanged || (recent && Date.now() - cache.fetched_at >= 86400000)));
     return {
       items, checkedAt: cache?.fetched_at ?? null, refreshDue,
       status: items.length ? "available" : !cache ? "unchecked" : cache.awarddb_id ? "empty" : "unmatched",
@@ -180,8 +182,7 @@ export class AwardDbService {
       cachedResult = { source: "AwardDB", awardDbId: cached.awardDbId, url: cached.url, awards };
       const overrideId = type === "person" ? awardDbPersonOverrides[id]
         : "mediaType" in entity && entity.mediaType === "movie" && entity.tmdbId ? awardDbWorkOverrides[entity.tmdbId] : undefined;
-      // Only retry an earlier empty result when a new manual match is available.
-      if (!recentFilm && cached.detailsVersion >= 8 && (awards.length || !overrideId || cached.awardDbId === overrideId)) {
+      if (!recentFilm && cached.detailsVersion >= 8 && (!overrideId || cached.awardDbId === overrideId)) {
         return cachedResult;
       }
     }
