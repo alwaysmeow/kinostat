@@ -15,8 +15,13 @@
         <p v-else-if="!event" class="awards-message">No ceremony found for this year.</p>
         <template v-else>
             <div class="awards-event-title"><h2>{{ event.name }}</h2><span v-if="event.eligibilityLabel">For {{ event.eligibilityLabel }}</span></div>
-            <div class="awards-view"><button :class="{ active: watchedOnly }" @click="watchedOnly = !watchedOnly">Watched only <strong>{{ watchedCount }}</strong></button></div>
-            <p v-if="!visibleCategories.length" class="awards-message">No {{ watchedOnly ? 'watched films in this ceremony' : 'film results' }}.</p>
+            <p v-if="event.notes" class="awards-message">{{ event.notes }}</p>
+            <div v-if="categories.length" class="awards-view"><button :class="{ active: watchedOnly }" @click="watchedOnly = !watchedOnly">Watched only <strong>{{ watchedCount }}</strong></button></div>
+            <p v-if="!categories.length" class="awards-message">
+                AwardDB's API returned no film award results for this edition.
+                <a v-if="event.sourceUrl" :href="event.sourceUrl" target="_blank" rel="noopener noreferrer">Open the official festival results</a>
+            </p>
+            <p v-else-if="!visibleCategories.length" class="awards-message">No watched films in this ceremony.</p>
             <div v-for="category in visibleCategories" :key="category.name" class="awards-category">
                 <h3>{{ category.name }}</h3>
                 <div v-for="unit in category.units" :key="unit.id" class="awards-result">
@@ -51,7 +56,7 @@ const props = defineProps<{ userId: string | number }>();
 const organization = ref<"oscars" | "cannes">("oscars");
 const year = ref(new Date().getFullYear());
 const years = computed(() => Array.from({ length: new Date().getFullYear() - (organization.value === "oscars" ? 1929 : 1946) + 1 }, (_, index) => new Date().getFullYear() - index));
-const event = ref<{ name: string; eligibilityLabel: string | null } | null>(null);
+const event = ref<{ name: string; eligibilityLabel: string | null; notes: string | null; sourceUrl: string | null } | null>(null);
 const categories = ref<Category[]>([]);
 const loading = ref(false);
 const error = ref("");

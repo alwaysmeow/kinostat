@@ -3,7 +3,7 @@ import type { AppDatabase } from "../db.js";
 const baseUrl = "https://awarddb.com/api/v1";
 type Organization = "oscars" | "cannes";
 type Role = "actor" | "director" | "writer" | "cinematographer" | "composer";
-type Event = { id: string; event_year?: number; eligibility_label?: string; name?: string; display_name?: string };
+type Event = { id: string; event_year?: number; eligibility_label?: string; name?: string; display_name?: string; notes?: string };
 type Unit = { id: string; status: string; works?: Array<{ work_id?: string; title?: string; display_title?: string; role?: string }>;
   recipients?: Array<{ kind?: string; person_id?: string; display_name?: string; name?: string }> };
 type CategoryResult = { category?: { name_exact?: string; display_name?: string }; units?: Unit[] };
@@ -97,6 +97,16 @@ export class AwardEventsService {
         }),
       })).filter((unit) => unit.works.length),
     })).filter((category) => category.units.length);
-    return { event: { id: event.id, name: event.display_name || event.name || `${organization} ${year}`, year, eligibilityLabel: event.eligibility_label ?? null }, categories };
+    return {
+      event: {
+        id: event.id,
+        name: event.display_name || event.name || `${organization} ${year}`,
+        year,
+        eligibilityLabel: event.eligibility_label ?? null,
+        notes: event.notes ?? null,
+        sourceUrl: organization === "cannes" ? `https://www.festival-cannes.com/en/retrospective/${year}/palmares/` : null,
+      },
+      categories,
+    };
   }
 }
