@@ -31,7 +31,7 @@ type PropsType = {
         showUnknownGender: Boolean,
     },
 })
-export default class DirectorsListComponent extends mixins(StoreMixin) {
+class DirectorsListComponent extends mixins(StoreMixin) {
     declare $props: PropsType;
 
     toolbarSettings: iToolbar = {
@@ -120,6 +120,8 @@ export default class DirectorsListComponent extends mixins(StoreMixin) {
         return this.searchFilteredPersons.length;
     }
 }
+
+export default DirectorsListComponent;
 </script>
 
 <style lang="sass">

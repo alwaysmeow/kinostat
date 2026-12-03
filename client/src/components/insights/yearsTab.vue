@@ -113,7 +113,7 @@ interface Year {
     films: number[];
 }
 
-export default class YearsTabComponent extends mixins(StoreMixin, ChartMixin) {
+class YearsTabComponent extends mixins(StoreMixin, ChartMixin) {
     yearsData: Year[] = [];
 
     decadeColors = [
@@ -430,6 +430,8 @@ export default class YearsTabComponent extends mixins(StoreMixin, ChartMixin) {
         if (decade) this.openDecade(decade.decade, decade.label);
     }
 }
+
+export default YearsTabComponent;
 </script>
 
 <style lang="sass">

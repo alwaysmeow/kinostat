@@ -31,7 +31,7 @@ type PropsType = {
     }
 })
 
-export default class FilmContributionItemComponent extends mixins(StoreMixin) {
+class FilmContributionItemComponent extends mixins(StoreMixin) {
     declare $props: PropsType;
 
     get film() {
@@ -46,6 +46,8 @@ export default class FilmContributionItemComponent extends mixins(StoreMixin) {
         this.setInfoTab(InfoTabStatus.Film, this.$props.id);
     }
 }
+
+export default FilmContributionItemComponent;
 </script>
 
 <style lang="sass">

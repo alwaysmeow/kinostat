@@ -19,7 +19,7 @@
 import { mixins } from "vue-class-component";
 import StoreMixin from "../../mixins/store.mixin";
 
-export default class FilmListTabComponent extends mixins(StoreMixin) {
+class FilmListTabComponent extends mixins(StoreMixin) {
     get selectedVotes() {
         const ids = new Set(this.filmListSelection?.filmIds ?? []);
         return this.votes
@@ -31,6 +31,8 @@ export default class FilmListTabComponent extends mixins(StoreMixin) {
         return this.selectedVotes.length === 1 ? "film" : "films";
     }
 }
+
+export default FilmListTabComponent;
 </script>
 
 <style lang="sass">

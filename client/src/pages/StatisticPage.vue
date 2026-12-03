@@ -86,7 +86,7 @@ type PropsType = {
         userId: { type: [String, Number], required: true },
     },
 })
-export default class StatisticPageComponent extends mixins(
+class StatisticPageComponent extends mixins(
     StoreMixin,
     QueryMixin
 ) {
@@ -199,6 +199,8 @@ export default class StatisticPageComponent extends mixins(
         this.setNoneInfoTab();
     }
 }
+
+export default StatisticPageComponent;
 </script>
 
 <style lang="sass">

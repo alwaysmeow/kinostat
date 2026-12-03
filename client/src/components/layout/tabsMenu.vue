@@ -28,7 +28,7 @@ type PropsType = {
     },
     emits: ["update:modelValue"],
 })
-export default class StatisticPageComponent extends Vue {
+class StatisticPageComponent extends Vue {
     declare $props: PropsType;
 
     cssStatusTabClass(index: number): string {
@@ -44,6 +44,8 @@ export default class StatisticPageComponent extends Vue {
         }
     }
 }
+
+export default StatisticPageComponent;
 </script>
 
 <style lang="sass">

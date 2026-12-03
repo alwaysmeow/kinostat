@@ -95,7 +95,7 @@ import {
 } from "../../common/genreRating";
 import { relativeRatingColor } from "../../common/ratingColor";
 
-export default class CountriesTabComponent extends mixins(StoreMixin, ChartMixin) {
+class CountriesTabComponent extends mixins(StoreMixin, ChartMixin) {
     sortMode: "count" | "rating" = "count";
 
     ratingColors = [
@@ -231,6 +231,8 @@ export default class CountriesTabComponent extends mixins(StoreMixin, ChartMixin
         if (index !== undefined) this.openCountry(this.sortedCountries[index]);
     }
 }
+
+export default CountriesTabComponent;
 </script>
 
 <style lang="sass">

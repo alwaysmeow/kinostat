@@ -54,7 +54,7 @@ type PropsType = {
     },
     emits: ["update:modelValue"],
 })
-export default class ToolbarComponent extends mixins(StoreMixin) {
+class ToolbarComponent extends mixins(StoreMixin) {
     declare $props: PropsType;
 
     searchLine: string = "";
@@ -121,6 +121,8 @@ export default class ToolbarComponent extends mixins(StoreMixin) {
             value?.trim().toLocaleLowerCase() || "";
     }
 }
+
+export default ToolbarComponent;
 </script>
 
 <style lang="sass">

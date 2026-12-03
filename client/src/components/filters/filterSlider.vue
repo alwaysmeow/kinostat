@@ -41,7 +41,7 @@ type PropsType = {
     },
     emits: ["update:modelValue"],
 })
-export default class VoteItemComponent extends mixins(StoreMixin) {
+class VoteItemComponent extends mixins(StoreMixin) {
     declare $props: PropsType;
 
     get range() {
@@ -52,4 +52,6 @@ export default class VoteItemComponent extends mixins(StoreMixin) {
         this.$emit('update:modelValue', value);
     }
 }
+
+export default VoteItemComponent;
 </script>

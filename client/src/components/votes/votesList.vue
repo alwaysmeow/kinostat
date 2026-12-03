@@ -19,7 +19,7 @@ import StoreMixin from "../../mixins/store.mixin";
 import { SortOrder } from "../../common/types";
 import type { Vote, SortType, iToolbar } from "../../common/types";
 
-export default class VotesListComponent extends mixins(StoreMixin) {
+class VotesListComponent extends mixins(StoreMixin) {
     toolbarSettings: iToolbar = {
         searchLine: "",
     };
@@ -95,6 +95,8 @@ export default class VotesListComponent extends mixins(StoreMixin) {
         return this.sortedVotes;
     }
 }
+
+export default VotesListComponent;
 </script>
 
 <style lang="sass">

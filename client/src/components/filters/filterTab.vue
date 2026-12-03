@@ -124,7 +124,7 @@ type PropsType = {
         showUnknownGender: Boolean,
     },
 })
-export default class FilterTabComponent extends mixins(StoreMixin) {
+class FilterTabComponent extends mixins(StoreMixin) {
     declare $props: PropsType;
 
     earliestFilmYear: number = THE_ARRIVAL_OF_THE_TRAIN_YEAR;
@@ -217,6 +217,8 @@ export default class FilterTabComponent extends mixins(StoreMixin) {
         this.fetchFilters(this.filterParams);
     }
 }
+
+export default FilterTabComponent;
 </script>
 
 <style lang="sass">

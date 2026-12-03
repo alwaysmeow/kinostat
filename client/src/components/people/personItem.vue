@@ -34,7 +34,7 @@ type PropsType = {
         list: { type: String, required: true },
     },
 })
-export default class DirectorItemComponent extends mixins(
+class DirectorItemComponent extends mixins(
     StoreMixin,
     QueryMixin
 ) {
@@ -75,6 +75,8 @@ export default class DirectorItemComponent extends mixins(
         }
     }
 }
+
+export default DirectorItemComponent;
 </script>
 
 <style lang="sass">

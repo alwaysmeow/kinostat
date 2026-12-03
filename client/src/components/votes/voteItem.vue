@@ -28,7 +28,7 @@ type PropsType = {
         vote: { type: Object, default: 0 },
     },
 })
-export default class VoteItemComponent extends mixins(StoreMixin) {
+class VoteItemComponent extends mixins(StoreMixin) {
     declare $props: PropsType;
 
     get cssValueClass(): string {
@@ -51,6 +51,8 @@ export default class VoteItemComponent extends mixins(StoreMixin) {
         }
     }
 };
+
+export default VoteItemComponent;
 </script>
 
 <style lang="sass">

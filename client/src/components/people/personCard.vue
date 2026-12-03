@@ -53,7 +53,7 @@ import { InfoTabStatus, PERSON_ROLES, type Person, type PersonRole } from "../..
         infoTabStatus: "loadRole",
     },
 })
-export default class PersonCardComponent extends mixins(StoreMixin, QueryMixin) {
+class PersonCardComponent extends mixins(StoreMixin, QueryMixin) {
     personDetails: Partial<Record<PersonRole, Person>> = {};
     availableRoles: PersonRole[] = [];
     roleLabels: Record<PersonRole, string> = {
@@ -167,6 +167,8 @@ export default class PersonCardComponent extends mixins(StoreMixin, QueryMixin) 
         return `vote-value-${value}`;
     }
 }
+
+export default PersonCardComponent;
 </script>
 
 <style lang="sass">

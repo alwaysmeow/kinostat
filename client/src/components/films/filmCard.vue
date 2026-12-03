@@ -86,7 +86,7 @@ import { InfoTabStatus, type Film, type FilmPersonSummary, type PersonRole } fro
         },
     },
 })
-export default class FilmCardComponent extends mixins(StoreMixin, QueryMixin) {
+class FilmCardComponent extends mixins(StoreMixin, QueryMixin) {
     filmDetails: Film | null = null;
     filmRequest = 0;
     awardsLoading = false;
@@ -254,6 +254,8 @@ export default class FilmCardComponent extends mixins(StoreMixin, QueryMixin) {
         return value.replace(/\b\w/g, (letter) => letter.toUpperCase());
     }
 }
+
+export default FilmCardComponent;
 </script>
 
 <style lang="sass">

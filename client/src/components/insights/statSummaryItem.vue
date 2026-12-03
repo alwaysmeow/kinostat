@@ -53,7 +53,7 @@ type PropsType = {
     },
     emits: ["click", "item-click"],
 })
-export default class StatSummaryItemComponent extends Vue {
+class StatSummaryItemComponent extends Vue {
     declare $props: PropsType;
 
     get items() {
@@ -84,6 +84,8 @@ export default class StatSummaryItemComponent extends Vue {
         if (item.clickable !== false) this.$emit("item-click", item.payload);
     }
 }
+
+export default StatSummaryItemComponent;
 </script>
 
 <style lang="sass">

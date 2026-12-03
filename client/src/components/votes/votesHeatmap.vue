@@ -18,7 +18,7 @@ import StoreMixin from "../../mixins/store.mixin";
 
 type Activity = { date: Date; count: number };
 
-export default class VotesListComponent extends mixins(StoreMixin) {
+class VotesListComponent extends mixins(StoreMixin) {
     calendarLocale = {
         months: [
             "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -73,6 +73,8 @@ export default class VotesListComponent extends mixins(StoreMixin) {
         return tooltipString;
     }
 }
+
+export default VotesListComponent;
 </script>
 
 <style lang="sass">

@@ -40,7 +40,7 @@ type PropsType = {
         },
     },
 })
-export default class VoteItemComponent extends mixins(StoreMixin) {
+class VoteItemComponent extends mixins(StoreMixin) {
     declare $props: PropsType;
 
     years: Array<number> = [];
@@ -95,4 +95,6 @@ export default class VoteItemComponent extends mixins(StoreMixin) {
         if (years.every((year) => Number.isFinite(year))) this.range = years;
     }
 }
+
+export default VoteItemComponent;
 </script>
