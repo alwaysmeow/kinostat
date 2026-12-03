@@ -9,6 +9,7 @@ import { syncLetterboxd } from "./services/letterboxd-sync.js";
 import { importLetterboxd } from "./services/letterboxd-import.js";
 import { LibraryService } from "./services/library.js";
 import { AwardDbService } from "./services/awarddb.js";
+import { AwardEventsService } from "./services/award-events.js";
 import { PERSON_ROLES } from "./types.js";
 
 const userQuery = z.object({ user_id: z.string().min(1) });
@@ -26,6 +27,7 @@ export function createApp(db: AppDatabase) {
   const app = express();
   const library = new LibraryService(db);
   const awardDb = new AwardDbService(db);
+  const awardEvents = new AwardEventsService(db, config.awarddbApiKey);
   const importHandler: express.RequestHandler[] = [
     express.raw({ type: ["application/zip", "application/octet-stream"], limit: "100mb" }),
     async (request, response) => {
@@ -107,6 +109,17 @@ export function createApp(db: AppDatabase) {
       if (!config.awarddbApiKey) return response.status(503).json({ error: "AwardDB is not configured" });
       console.error("AwardDB request failed", error);
       return response.status(502).json({ error: "Awards are temporarily unavailable" });
+    }
+  });
+
+  app.get("/api/award-events", async (request, response) => {
+    const query = z.object({ organization: z.enum(["oscars", "cannes"]), year: z.coerce.number().int().min(1929).max(2100), user_id: z.string().min(1) }).safeParse(request.query);
+    if (!query.success) return response.status(400).json({ error: "valid organization, year and user_id are necessary" });
+    try {
+      return response.json(await awardEvents.get(query.data.organization, query.data.year, query.data.user_id));
+    } catch (error) {
+      console.error("AwardDB event request failed", error);
+      return response.status(config.awarddbApiKey ? 502 : 503).json({ error: config.awarddbApiKey ? "Awards are temporarily unavailable" : "AwardDB is not configured" });
     }
   });
 

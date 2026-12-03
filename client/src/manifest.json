@@ -19,5 +19,6 @@
     "countries-tab": "insights/countriesTab",
     "genres-tab": "insights/genresTab",
     "years-tab": "insights/yearsTab",
-    "award-summary": "awards/awardSummary"
+    "award-summary": "awards/awardSummary",
+    "awards-tab": "awards/awardsTab"
 }
