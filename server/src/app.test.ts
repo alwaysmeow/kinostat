@@ -154,7 +154,7 @@ describe("Letterboxd-compatible API", () => {
     const actors = Array.from({ length: 7 }, (_, index) => ({
       id: index + 1,
       name: `Actor ${index + 1}`,
-      profilePath: `https://example.com/actor-${index + 1}.jpg`,
+      profilePath: index === 0 ? null : `https://example.com/actor-${index + 1}.jpg`,
     }));
     const insertFilm = db.prepare(`INSERT INTO films
       (title, year, letterboxd_uri)
@@ -178,11 +178,39 @@ describe("Letterboxd-compatible API", () => {
     const app = createApp(db);
     const people = (await request(app).get("/api/people?user_id=1&role=actor").expect(200)).body;
     assert.equal(people.length, 6);
+    assert.equal(people.find((person: { id: number }) => person.id === 1).photo, null);
     assert.deepEqual(people.find((person: { id: number }) => person.id === 6).films, [1, 2]);
     assert.equal(people.some((person: { id: number }) => person.id === 7), false);
 
     const details = (await request(app).get(`/api/films/${ensemble.lastInsertRowid}`).expect(200)).body;
     assert.equal(details.actors.length, 5);
+    assert.equal(details.actors[0].name, "Actor 1");
+  });
+
+  it("includes Crimea's leads despite TMDB cast order and a missing portrait", async () => {
+    db = createDatabase(":memory:");
+    db.prepare("INSERT INTO users (id, username) VALUES ('1', 'tester')").run();
+    const film = db.prepare(`INSERT INTO films (tmdb_id, title, year, letterboxd_uri)
+      VALUES (469114, 'Crimea', 2017, 'https://boxd.it/gNVm')`).run();
+    db.prepare("INSERT INTO ratings (user_id, film_id, value) VALUES ('1', ?, 7)").run(film.lastInsertRowid);
+    replaceFilmPeople(db, Number(film.lastInsertRowid), [
+      { id: 1899842, name: "Evgeniya Lapova", profilePath: null, role: "actor" },
+      { id: 1, name: "Pavel Kraynov", role: "actor" },
+      { id: 2, name: "Pavel Trubiner", role: "actor" },
+      { id: 3, name: "Boris Shcherbakov", role: "actor" },
+      { id: 4, name: "Elena Kotelnikova", role: "actor" },
+      { id: 5, name: "Aleksey Komashko", role: "actor" },
+      { id: 1257180, name: "Roman Kurtsyn", role: "actor" },
+    ]);
+    const app = createApp(db);
+    const details = (await request(app).get(`/api/films/${film.lastInsertRowid}`).expect(200)).body;
+    assert.deepEqual(details.actors.map((actor: { name: string }) => actor.name), [
+      "Roman Kurtsyn", "Evgeniya Lapova", "Pavel Kraynov", "Pavel Trubiner", "Boris Shcherbakov",
+    ]);
+    const people = (await request(app).get("/api/people?user_id=1&role=actor").expect(200)).body;
+    assert.ok(people.some((person: { id: number }) => person.id === 1257180));
+    assert.ok(people.some((person: { id: number }) => person.id === 1899842));
+    assert.ok(!people.some((person: { id: number }) => person.id === 4));
   });
 
   it("counts an actor only once when TMDB lists multiple roles in one film", async () => {

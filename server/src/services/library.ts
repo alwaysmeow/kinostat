@@ -3,6 +3,12 @@ import type { FilmRow, PersonRole, PersonSummary, VoteRow } from "../types.js";
 import { parseJson, PERSON_ROLES } from "../types.js";
 import { normalizeGenres } from "./genres.js";
 
+// TMDB lists the two leads of Crimea (2017) out of order. Keep the rest of
+// its cast in TMDB order after these verified leads.
+const featuredActorOverrides = new Map<number, number[]>([
+  [469114, [1257180, 1899842]], // Roman Kurtsyn, Evgeniya Lapova
+]);
+
 export class LibraryService {
   constructor(private readonly db: AppDatabase) {}
 
@@ -56,7 +62,7 @@ export class LibraryService {
       posterBaseUrl: row.poster_base_url,
       countries: normalizeCountries(parseJson<string[]>(row.countries_json)),
       genres: normalizeGenres(parseJson<string[]>(row.genres_json)),
-      actors: displayActors(credits.filter((person) => person.role === "actor")),
+      actors: featuredActors(credits.filter((person) => person.role === "actor"), row.tmdb_id),
       directors: credits.filter((person) => person.role === "director"),
       writers: credits.filter((person) => person.role === "writer"),
       cinematographers: credits.filter((person) => person.role === "cinematographer"),
@@ -85,15 +91,14 @@ export class LibraryService {
     const eligibleActorIds = role === "actor"
       ? new Set(films.flatMap((film) => {
           const cast = peopleByFilm.get(film.id) ?? [];
-          return cast.slice(0, 5)
-            .filter((person) => Boolean(person.profilePath))
+          return featuredActors(cast, film.tmdb_id)
             .map((person) => person.id);
         }))
       : null;
     for (const film of films) {
       const stored = peopleByFilm.get(film.id) ?? [];
       const list = role === "actor"
-        ? stored.filter((person) => Boolean(person.profilePath) && eligibleActorIds!.has(person.id))
+        ? stored.filter((person) => eligibleActorIds!.has(person.id))
         : stored;
       // TMDB may list the same actor more than once when they play multiple
       // characters. A rated film should contribute only once to a person's
@@ -178,6 +183,12 @@ function normalizeCountries(countries: string[]) {
   );
 }
 
-function displayActors(actors: PersonSummary[]) {
-  return actors.slice(0, 5).filter((actor) => Boolean(actor.profilePath));
+function featuredActors<T extends { id: number }>(actors: T[], tmdbId: number | null): T[] {
+  const priority = featuredActorOverrides.get(tmdbId ?? -1);
+  if (!priority) return actors.slice(0, 5);
+  return [...actors].sort((a, b) => {
+    const left = priority.indexOf(a.id);
+    const right = priority.indexOf(b.id);
+    return (left < 0 ? priority.length : left) - (right < 0 ? priority.length : right);
+  }).slice(0, 5);
 }
