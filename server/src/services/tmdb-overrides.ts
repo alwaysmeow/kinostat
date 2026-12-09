@@ -15,6 +15,7 @@ export const tmdbMappingOverrides = new Map<string, TmdbMappingOverride>([
   ["https://boxd.it/PNqo", { tmdbId: 1339713, mediaType: "movie" }], // Obsession (2025)
   ["https://boxd.it/4C5U", { tmdbId: 144804, mediaType: "movie" }], // Living (2012), Russia
   ["https://boxd.it/bg7o", { tmdbId: 338944, mediaType: "movie" }], // Left Behind / Odnoy levoy (2015), with Dmitriy Nagiev
+  ["https://boxd.it/HZZO", { tmdbId: 1162748, mediaType: "movie" }], // The Light / Svet (2023), by Anton Kolomeets
 ]);
 
 export function getTmdbMappingOverride(letterboxdUri: string) {
